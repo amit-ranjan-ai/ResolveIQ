@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -26,6 +28,8 @@ def client():
         bind=test_engine,
     )
 
+    app.state.testing_session_local = TestingSessionLocal
+
     def override_get_db():
         db = TestingSessionLocal()
         try:
@@ -35,22 +39,35 @@ def client():
 
     app.dependency_overrides[get_db] = override_get_db
 
-    with TestClient(app) as test_client:
-        yield test_client
-
-    app.dependency_overrides.clear()
-    test_engine.dispose()
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        if hasattr(app.state, "testing_session_local"):
+            del app.state.testing_session_local
+        test_engine.dispose()
 
 
 def create_test_user(client, email="test@example.com"):
-    return client.post(
-        "/api/v1/users/",
-        json={
-            "full_name": "Test User",
-            "email": email,
-            "password": "TestPassword123",
-        },
-    )
+    db = client.app.state.testing_session_local()
+
+    try:
+        user = User(
+            id=uuid4(),
+            full_name="Test User",
+            email=email,
+            password_hash="test-password-hash",
+            is_active=True,
+        )
+
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+        return str(user.id)
+    finally:
+        db.close()
 
 
 def get_auth_headers(user_id):
@@ -61,62 +78,21 @@ def get_auth_headers(user_id):
     }
 
 
-def test_create_user(client):
-    response = create_test_user(client)
-
-    assert response.status_code == 201
-    assert response.json()["full_name"] == "Test User"
-    assert response.json()["email"] == "test@example.com"
-    assert response.json()["is_active"] is True
-
-
-def test_create_user_does_not_expose_password(client):
-    response = create_test_user(client)
-
-    assert response.status_code == 201
-    assert "password" not in response.json()
-    assert "password_hash" not in response.json()
-
-
-def test_duplicate_user_email(client):
-    first_response = create_test_user(client)
-    second_response = create_test_user(client)
-
-    assert first_response.status_code == 201
-    assert second_response.status_code == 409
-
-
-def test_duplicate_user_email_case_insensitive(client):
-    first_response = create_test_user(
-        client,
-        email="test@example.com",
-    )
-
-    second_response = create_test_user(
-        client,
-        email="TEST@example.com",
-    )
-
-    assert first_response.status_code == 201
-    assert second_response.status_code == 409
-
-
-def test_create_user_with_invalid_email(client):
+def test_public_user_registration_is_disabled(client):
     response = client.post(
         "/api/v1/users/",
         json={
             "full_name": "Test User",
-            "email": "invalid-email",
+            "email": "test@example.com",
             "password": "TestPassword123",
         },
     )
 
-    assert response.status_code == 422
+    assert response.status_code == 404
 
 
 def test_get_current_user_profile(client):
-    create_response = create_test_user(client)
-    user_id = create_response.json()["id"]
+    user_id = create_test_user(client)
 
     response = client.get(
         "/api/v1/users/me",
@@ -126,6 +102,8 @@ def test_get_current_user_profile(client):
     assert response.status_code == 200
     assert response.json()["id"] == user_id
     assert response.json()["full_name"] == "Test User"
+    assert "password" not in response.json()
+    assert "password_hash" not in response.json()
 
 
 def test_get_current_user_without_token(client):
@@ -146,8 +124,7 @@ def test_get_current_user_with_invalid_token(client):
 
 
 def test_update_current_user_profile(client):
-    create_response = create_test_user(client)
-    user_id = create_response.json()["id"]
+    user_id = create_test_user(client)
 
     response = client.patch(
         "/api/v1/users/me",

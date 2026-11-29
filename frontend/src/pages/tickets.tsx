@@ -194,7 +194,9 @@ export function Tickets() {
     comments: TicketComment[];
   } | null>(null);
 
-  const [isLoadingComments, setIsLoadingComments] = useState(false);
+  const [isLoadingCommentsState, setIsLoadingComments] = useState(false);
+
+  const isLoadingComments = Boolean(selectedTicketId) && isLoadingCommentsState;
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
   const [commentDraft, setCommentDraft] = useState("");
   const [isInternalNote, setIsInternalNote] = useState(false);
@@ -516,7 +518,6 @@ export function Tickets() {
 
   useEffect(() => {
     if (!selectedTicketId) {
-      setIsLoadingComments(false);
       return;
     }
 

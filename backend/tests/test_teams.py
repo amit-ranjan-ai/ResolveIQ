@@ -11,6 +11,7 @@ from app.core.jwt import create_access_token
 from app.db.base import Base
 from app.db.dependencies import get_db
 from app.main import app
+from app.models.organisation import Organisation
 from app.models.organisation_membership import OrganisationMembership
 from app.models.user import User
 
@@ -25,14 +26,14 @@ def client():
 
     Base.metadata.create_all(bind=test_engine)
 
-    TestingSessionLocal = sessionmaker(
+    testing_session_local = sessionmaker(
         autocommit=False,
         autoflush=False,
         bind=test_engine,
     )
 
     def override_get_db():
-        db = TestingSessionLocal()
+        db = testing_session_local()
 
         try:
             yield db
@@ -41,12 +42,13 @@ def client():
 
     app.dependency_overrides[get_db] = override_get_db
 
-    with TestClient(app) as test_client:
-        test_client.testing_session_local = TestingSessionLocal
-        yield test_client
-
-    app.dependency_overrides.clear()
-    test_engine.dispose()
+    try:
+        with TestClient(app) as test_client:
+            test_client.testing_session_local = testing_session_local
+            yield test_client
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        test_engine.dispose()
 
 
 def authenticate_as_owner(client, organisation_id):
@@ -63,7 +65,7 @@ def authenticate_as_owner(client, organisation_id):
         db.flush()
 
         membership = OrganisationMembership(
-            organisation_id=uuid.UUID(organisation_id),
+            organisation_id=uuid.UUID(str(organisation_id)),
             user_id=user.id,
             role="OWNER",
             is_active=True,
@@ -75,27 +77,41 @@ def authenticate_as_owner(client, organisation_id):
         token = create_access_token(str(user.id))
 
         client.headers.update({"Authorization": f"Bearer {token}"})
-
     finally:
         db.close()
 
 
-def create_organisation(client, name="Test Organisation", status="ACTIVE"):
-    response = client.post(
-        "/api/v1/organisations/",
-        json={
-            "name": name,
-            "slug": name.lower().replace(" ", "-"),
-            "status": status,
-        },
-    )
+def create_organisation(
+    client,
+    name="Test Organisation",
+    status="ACTIVE",
+):
+    db = client.testing_session_local()
 
-    assert response.status_code == 201
+    try:
+        organisation = Organisation(
+            id=uuid.uuid4(),
+            name=name,
+            slug=f"{name.lower().replace(' ', '-')}-{uuid.uuid4().hex[:8]}",
+            status=status,
+        )
 
-    organisation = response.json()
-    authenticate_as_owner(client, organisation["id"])
+        db.add(organisation)
+        db.commit()
+        db.refresh(organisation)
 
-    return organisation
+        organisation_data = {
+            "id": str(organisation.id),
+            "name": organisation.name,
+            "slug": organisation.slug,
+            "status": organisation.status,
+        }
+    finally:
+        db.close()
+
+    authenticate_as_owner(client, organisation_data["id"])
+
+    return organisation_data
 
 
 def test_create_team(client):
@@ -232,7 +248,10 @@ def test_replace_team(client):
 
     team = client.post(
         f"/api/v1/organisations/{organisation['id']}/teams",
-        json={"name": "Support Team", "description": "Old description"},
+        json={
+            "name": "Support Team",
+            "description": "Old description",
+        },
     ).json()
 
     response = client.put(
@@ -383,8 +402,6 @@ def test_patch_team_with_duplicate_name(client):
 
 
 def test_replace_nonexistent_team(client):
-    import uuid
-
     response = client.put(
         f"/api/v1/teams/{uuid.uuid4()}",
         json={

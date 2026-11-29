@@ -2,19 +2,18 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.authorization import require_organisation_roles
 from app.core.dependencies import get_current_user
+from app.core.security import hash_password
 from app.db.dependencies import get_db
 from app.models.organisation import Organisation
 from app.models.organisation_membership import OrganisationMembership
-from app.models.sla_policy import SLAPolicy
 from app.models.user import User
 from app.schemas.organisation import (
-    OrganisationCreate,
     OrganisationReplace,
     OrganisationResponse,
     OrganisationUpdate,
@@ -23,6 +22,7 @@ from app.schemas.organisation_membership import (
     OrganisationMembershipCreate,
     OrganisationMembershipResponse,
 )
+from app.schemas.user import OrganisationUserCreate, UserResponse
 
 router = APIRouter(
     prefix="/organisations",
@@ -57,6 +57,84 @@ def get_my_organisation_membership(
         )
 
     return membership
+
+
+@router.post(
+    "/{organisation_id}/users",
+    response_model=UserResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        403: {"description": "Insufficient organisation permissions."},
+        404: {"description": "Organisation not found."},
+        409: {"description": "Email address is already registered."},
+    },
+)
+def create_organisation_user(
+    organisation_id: UUID,
+    user_data: OrganisationUserCreate,
+    current_membership: Annotated[
+        OrganisationMembership,
+        Depends(require_organisation_roles("OWNER", "ADMIN")),
+    ],
+    db: Annotated[Session, Depends(get_db)],
+):
+    organisation = db.get(Organisation, organisation_id)
+
+    if organisation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Organisation not found.",
+        )
+
+    if user_data.role == "OWNER" and current_membership.role != "OWNER":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only an OWNER can grant the OWNER role.",
+        )
+
+    normalized_email = str(user_data.email).strip().lower()
+
+    existing_user = db.scalar(
+        select(User).where(
+            func.lower(User.email) == normalized_email,
+        )
+    )
+
+    if existing_user is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This email address is already registered.",
+        )
+
+    user = User(
+        full_name=user_data.full_name.strip(),
+        email=normalized_email,
+        password_hash=hash_password(user_data.password),
+    )
+
+    try:
+        db.add(user)
+        db.flush()
+
+        membership = OrganisationMembership(
+            organisation_id=organisation_id,
+            user_id=user.id,
+            role=user_data.role,
+            is_active=True,
+        )
+
+        db.add(membership)
+        db.commit()
+        db.refresh(user)
+
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Could not create organisation user.",
+        ) from error
+
+    return user
 
 
 @router.post(
@@ -191,77 +269,28 @@ def get_organisation_members(
     return db.scalars(statement).all()
 
 
-@router.post(
-    "/",
-    response_model=OrganisationResponse,
-    status_code=status.HTTP_201_CREATED,
-    responses={409: {"description": "An organisation with this slug already exists."}},
-)
-def create_organisation(
-    organisation_data: OrganisationCreate,
-    db: Annotated[Session, Depends(get_db)],
-):
-    organisation = Organisation(**organisation_data.model_dump())
-
-    default_sla_policies = [
-        {
-            "priority": "P1",
-            "first_response_minutes": 15,
-            "resolution_minutes": 240,
-        },
-        {
-            "priority": "P2",
-            "first_response_minutes": 30,
-            "resolution_minutes": 480,
-        },
-        {
-            "priority": "P3",
-            "first_response_minutes": 240,
-            "resolution_minutes": 1440,
-        },
-        {
-            "priority": "P4",
-            "first_response_minutes": 480,
-            "resolution_minutes": 4320,
-        },
-    ]
-
-    try:
-        db.add(organisation)
-        db.flush()
-
-        for policy_data in default_sla_policies:
-            db.add(
-                SLAPolicy(
-                    organisation_id=organisation.id,
-                    **policy_data,
-                )
-            )
-
-        db.commit()
-        db.refresh(organisation)
-
-    except IntegrityError as error:
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="An organisation with this slug already exists.",
-        ) from error
-
-    return organisation
-
-
 @router.get(
     "/",
     response_model=list[OrganisationResponse],
 )
 def get_organisations(
+    current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    statement = select(Organisation).order_by(Organisation.created_at.desc())
-    organisations = db.scalars(statement).all()
+    statement = (
+        select(Organisation)
+        .join(
+            OrganisationMembership,
+            OrganisationMembership.organisation_id == Organisation.id,
+        )
+        .where(
+            OrganisationMembership.user_id == current_user.id,
+            OrganisationMembership.is_active.is_(True),
+        )
+        .order_by(Organisation.created_at.desc())
+    )
 
-    return organisations
+    return db.scalars(statement).all()
 
 
 @router.get(
@@ -271,6 +300,17 @@ def get_organisations(
 )
 def get_organisation_by_id(
     organisation_id: UUID,
+    current_membership: Annotated[
+        OrganisationMembership,
+        Depends(
+            require_organisation_roles(
+                "OWNER",
+                "ADMIN",
+                "AGENT",
+                "REQUESTER",
+            )
+        ),
+    ],
     db: Annotated[Session, Depends(get_db)],
 ):
     organisation = db.get(Organisation, organisation_id)
@@ -289,6 +329,7 @@ def get_organisation_by_id(
     response_model=OrganisationResponse,
     responses={
         400: {"description": "At least one field must be provided for update."},
+        403: {"description": "Insufficient organisation permissions."},
         404: {"description": "Organisation not found."},
         409: {"description": "An organisation with this slug already exists."},
     },
@@ -296,6 +337,10 @@ def get_organisation_by_id(
 def update_organisation(
     organisation_id: UUID,
     organisation_data: OrganisationReplace,
+    current_membership: Annotated[
+        OrganisationMembership,
+        Depends(require_organisation_roles("OWNER", "ADMIN")),
+    ],
     db: Annotated[Session, Depends(get_db)],
 ):
     organisation = db.get(Organisation, organisation_id)
@@ -335,6 +380,7 @@ def update_organisation(
     response_model=OrganisationResponse,
     responses={
         400: {"description": "At least one field must be provided for update."},
+        403: {"description": "Insufficient organisation permissions."},
         404: {"description": "Organisation not found."},
         409: {"description": "An organisation with this slug already exists."},
     },
@@ -342,6 +388,10 @@ def update_organisation(
 def partially_update_organisation(
     organisation_id: UUID,
     organisation_data: OrganisationUpdate,
+    current_membership: Annotated[
+        OrganisationMembership,
+        Depends(require_organisation_roles("OWNER", "ADMIN")),
+    ],
     db: Annotated[Session, Depends(get_db)],
 ):
     organisation = db.get(Organisation, organisation_id)
