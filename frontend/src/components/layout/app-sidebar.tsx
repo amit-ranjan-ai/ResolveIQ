@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
 
-import { useAuth } from "@/contexts/auth-context";
+import { useAuth } from "@/contexts/use-auth";
 
 const navigation = [
   {
@@ -63,21 +63,22 @@ export function AppSidebar({ open = true, onClose }: AppSidebarProps) {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-64 shrink-0 flex-col border-r border-slate-200/80 bg-white text-slate-800 shadow-xl shadow-slate-200/30 transition-transform duration-300 md:sticky md:top-0 md:z-20 md:translate-x-0 md:shadow-none ${
+        className={`glass-strong fixed inset-y-0 left-0 z-50 flex h-screen w-64 shrink-0 flex-col overflow-hidden rounded-r-[28px] border-r border-white/50 text-foreground shadow-[8px_0_40px_rgba(60,90,160,0.08)] transition-transform duration-300 md:sticky md:top-0 md:z-20 md:translate-x-0 md:rounded-none md:rounded-r-[28px] md:shadow-[8px_0_40px_rgba(60,90,160,0.06)] ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex h-[76px] shrink-0 items-center justify-between border-b border-slate-100 px-5">
+        {/* Brand */}
+        <div className="relative flex h-[84px] shrink-0 items-center justify-between border-b border-border/60 px-5">
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-600/20">
-              <Headset className="size-5" />
+            <div className="ambient-glow flex size-11 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/25">
+              <Headset className="size-[21px]" />
             </div>
 
             <div>
-              <h1 className="text-[17px] font-bold tracking-tight text-slate-900">
-                ResolveIQ
+              <h1 className="text-[17px] font-bold tracking-tight">
+                <span className="text-gradient">ResolveIQ</span>
               </h1>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.13em] text-slate-400">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-muted-foreground">
                 Operations Intelligence
               </p>
             </div>
@@ -87,20 +88,21 @@ export function AppSidebar({ open = true, onClose }: AppSidebarProps) {
             type="button"
             aria-label="Close sidebar"
             onClick={onClose}
-            className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 md:hidden"
+            className="rounded-xl p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:hidden"
           >
             <X className="size-4" />
           </button>
         </div>
 
-        <nav className="flex-1 space-y-8 overflow-y-auto px-3 py-7">
+        {/* Navigation */}
+        <nav className="flex-1 space-y-8 overflow-y-auto px-4 py-7">
           {navigation.map((section) => (
             <div key={section.title}>
-              <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.15em] text-slate-400">
+              <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.17em] text-muted-foreground/80">
                 {section.title}
               </p>
 
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 {section.items.map((item) => {
                   const Icon = item.icon;
 
@@ -111,27 +113,31 @@ export function AppSidebar({ open = true, onClose }: AppSidebarProps) {
                       end={item.path === "/"}
                       onClick={onClose}
                       className={({ isActive }) =>
-                        `group flex w-full items-center gap-3 rounded-xl px-3 py-3 text-[13px] font-medium transition-all duration-200 ${
+                        `group relative flex w-full items-center gap-3 overflow-hidden rounded-2xl px-3 py-3 text-[13px] font-medium transition-all duration-200 ${
                           isActive
-                            ? "bg-blue-50 text-blue-700 shadow-sm shadow-blue-100/70"
-                            : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                            ? "glass-strong text-primary shadow-[0_4px_18px_rgba(59,130,246,0.10)]"
+                            : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
                         }`
                       }
                     >
                       {({ isActive }) => (
                         <>
+                          {isActive && (
+                            <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-gradient-to-b from-blue-500 to-violet-500" />
+                          )}
+
                           <Icon
-                            className={`size-[18px] shrink-0 transition-colors ${
+                            className={`size-[18px] shrink-0 transition-all duration-200 ${
                               isActive
-                                ? "text-blue-600"
-                                : "text-slate-400 group-hover:text-slate-700"
+                                ? "text-primary"
+                                : "text-muted-foreground group-hover:text-foreground group-hover:scale-105"
                             }`}
                           />
 
                           <span className="flex-1">{item.label}</span>
 
                           {isActive && (
-                            <ChevronRight className="size-4 text-blue-500" />
+                            <ChevronRight className="size-4 text-primary/70" />
                           )}
                         </>
                       )}
@@ -143,32 +149,51 @@ export function AppSidebar({ open = true, onClose }: AppSidebarProps) {
           ))}
         </nav>
 
-        <div className="px-4 pb-4">
-          <div className="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-indigo-50 p-4">
-            <div className="mb-2 flex items-center gap-2">
-              <Sparkles className="size-4 text-blue-600" />
-              <span className="text-xs font-bold text-blue-900">
-                ResolveIQ Intelligence
-              </span>
-            </div>
+        {/* Intelligence card */}
+        <div className="px-4 pb-5">
+          <div className="ambient-glow relative overflow-hidden rounded-[22px] border border-blue-300/20 bg-gradient-to-br from-blue-500/10 via-indigo-500/10 to-violet-500/10 p-4 backdrop-blur-xl">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full bg-blue-400/15 blur-2xl"
+            />
 
-            <p className="text-[11px] leading-relaxed text-slate-600">
-              Your workspace for smarter IT support and operations.
-            </p>
+            <div className="relative">
+              <div className="mb-2.5 flex items-center gap-2">
+                <div className="flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500/20 to-violet-500/20 ring-1 ring-white/30">
+                  <Sparkles className="size-4 text-blue-500" />
+                </div>
+
+                <span className="text-xs font-bold text-foreground">
+                  ResolveIQ Intelligence
+                </span>
+              </div>
+
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                Your workspace for smarter IT support and operations.
+              </p>
+
+              <div className="mt-3 flex items-center gap-1.5">
+                <span className="size-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+                <span className="text-[10px] font-medium text-muted-foreground">
+                  AI-powered workspace
+                </span>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div className="shrink-0 border-t border-slate-100 p-4">
-          <div className="flex items-center gap-3 rounded-xl p-2">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-bold text-white shadow-sm">
+        {/* User profile */}
+        <div className="shrink-0 border-t border-border/60 p-4">
+          <div className="flex items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-accent/40">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 via-indigo-500 to-violet-600 text-sm font-bold text-white shadow-md shadow-blue-500/20 ring-2 ring-white/50">
               {initials}
             </div>
 
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-slate-800">
+              <p className="truncate text-sm font-semibold text-foreground">
                 {user?.full_name || "Loading user..."}
               </p>
-              <p className="truncate text-xs text-slate-400">
+              <p className="truncate text-xs text-muted-foreground">
                 {user?.email || ""}
               </p>
             </div>
@@ -178,7 +203,7 @@ export function AppSidebar({ open = true, onClose }: AppSidebarProps) {
               onClick={logout}
               title="Sign out"
               aria-label="Sign out"
-              className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
+              className="rounded-xl p-2 text-muted-foreground transition-all duration-200 hover:bg-red-500/10 hover:text-red-500"
             >
               <LogOut className="size-4" />
             </button>

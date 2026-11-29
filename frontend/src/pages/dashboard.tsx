@@ -10,12 +10,13 @@ import {
   Zap,
   Clock,
   RefreshCw,
+  TrendingUp,
+  ArrowUpRight,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { getSLADashboard, type SLADashboard } from "@/services/dashboard";
-
-import { useOrganisation } from "@/contexts/organisation-context";
+import { useOrganisation } from "@/contexts/use-organisation";
 
 function Dashboard() {
   const {
@@ -25,29 +26,39 @@ function Dashboard() {
     isLoadingOrganisations,
   } = useOrganisation();
 
-  const [slaData, setSlaData] = useState<SLADashboard | null>(null);
+  const [slaResult, setSlaResult] = useState<{
+    organisationId: string;
+    data: SLADashboard;
+  } | null>(null);
+
+  const slaData =
+    slaResult?.organisationId === selectedOrganisationId
+      ? slaResult.data
+      : null;
+
   const [isLoadingSLA, setIsLoadingSLA] = useState(false);
   const [error, setError] = useState("");
 
-  // Load SLA statistics whenever the selected organisation changes.
   useEffect(() => {
     if (!selectedOrganisationId) {
-      setSlaData(null);
       return;
     }
 
+    const organisationId = selectedOrganisationId;
     let active = true;
 
     async function loadSLA() {
       try {
         setIsLoadingSLA(true);
         setError("");
-        setSlaData(null);
 
-        const data = await getSLADashboard(selectedOrganisationId);
+        const data = await getSLADashboard(organisationId);
 
         if (active) {
-          setSlaData(data);
+          setSlaResult({
+            organisationId,
+            data,
+          });
         }
       } catch {
         if (active) {
@@ -75,76 +86,192 @@ function Dashboard() {
       value: slaData ? slaData.total_tickets.toLocaleString() : "—",
       description: "Tickets in this organisation",
       icon: Ticket,
-      iconStyle: "bg-blue-50 text-blue-600",
+      accent: "from-blue-500 to-cyan-400",
+      glow: "shadow-blue-500/10",
+      iconColor: "text-blue-600",
+      iconBg: "bg-blue-500/10",
     },
     {
       title: "Response Compliance",
       value: slaData ? `${slaData.response_compliance_percent}%` : "—",
       description: "SLA response compliance",
       icon: Clock,
-      iconStyle: "bg-violet-50 text-violet-600",
+      accent: "from-violet-500 to-purple-400",
+      glow: "shadow-violet-500/10",
+      iconColor: "text-violet-600",
+      iconBg: "bg-violet-500/10",
     },
     {
       title: "Resolution Compliance",
       value: slaData ? `${slaData.resolution_compliance_percent}%` : "—",
       description: "SLA resolution compliance",
       icon: CheckCircle2,
-      iconStyle: "bg-emerald-50 text-emerald-600",
+      accent: "from-emerald-500 to-teal-400",
+      glow: "shadow-emerald-500/10",
+      iconColor: "text-emerald-600",
+      iconBg: "bg-emerald-500/10",
     },
     {
       title: "Response Breaches",
       value: slaData ? slaData.response.breached.toLocaleString() : "—",
       description: "Tickets exceeding response SLA",
       icon: AlertCircle,
-      iconStyle: "bg-amber-50 text-amber-600",
+      accent: "from-amber-500 to-orange-400",
+      glow: "shadow-amber-500/10",
+      iconColor: "text-amber-600",
+      iconBg: "bg-amber-500/10",
     },
   ];
 
+  const renderSLASection = (
+    title: string,
+    percentage: number | undefined,
+    data: SLADashboard["response"] | undefined,
+    icon: typeof Clock,
+    accent: string,
+  ) => {
+    const Icon = icon;
+    const total = data
+      ? data.on_track + data.at_risk + data.breached + data.met
+      : 0;
+
+    const items = [
+      {
+        label: "On track",
+        value: data?.on_track,
+        color: "bg-blue-500",
+      },
+      {
+        label: "At risk",
+        value: data?.at_risk,
+        color: "bg-amber-500",
+      },
+      {
+        label: "Breached",
+        value: data?.breached,
+        color: "bg-rose-500",
+      },
+      {
+        label: "Met",
+        value: data?.met,
+        color: "bg-emerald-500",
+      },
+    ];
+
+    return (
+      <div className="group rounded-2xl border border-white/70 bg-white/55 p-5 shadow-sm backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:bg-white/75 hover:shadow-xl hover:shadow-slate-300/20">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div
+              className={`flex size-9 items-center justify-center rounded-xl bg-gradient-to-br ${accent} text-white shadow-md`}
+            >
+              <Icon className="size-4" />
+            </div>
+            <p className="text-sm font-semibold text-slate-700">{title}</p>
+          </div>
+          <ArrowUpRight className="size-4 text-slate-400 transition-transform duration-300 group-hover:-translate-y-1 group-hover:translate-x-1" />
+        </div>
+
+        {isLoadingSLA ? (
+          <div className="mt-5 h-9 w-24 animate-pulse rounded-lg bg-slate-200/80" />
+        ) : (
+          <p className="mt-5 text-3xl font-bold tracking-tight text-slate-900">
+            {percentage !== undefined ? `${percentage}%` : "—"}
+          </p>
+        )}
+
+        <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-200/70">
+          <div
+            className={`h-full rounded-full bg-gradient-to-r ${accent} transition-all duration-1000 ease-out`}
+            style={{
+              width: `${isLoadingSLA ? 0 : Math.min(100, Math.max(0, percentage ?? 0))}%`,
+            }}
+          />
+        </div>
+
+        <div className="mt-5 space-y-3">
+          {items.map((item) => (
+            <div
+              key={item.label}
+              className="flex items-center justify-between text-xs"
+            >
+              <div className="flex items-center gap-2 text-slate-500">
+                <span className={`size-2 rounded-full ${item.color}`} />
+                {item.label}
+              </div>
+              <span className="font-semibold tabular-nums text-slate-700">
+                {isLoadingSLA ? "—" : (item.value ?? "—")}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <p className="mt-4 border-t border-slate-200/60 pt-3 text-[10px] text-slate-400">
+          {total.toLocaleString()} SLA records
+        </p>
+      </div>
+    );
+  };
+
   return (
-    <div className="space-y-7">
+    <div className="relative isolate space-y-7 pb-6">
+      {/* Animated ambient background */}
+      <div className="pointer-events-none absolute -inset-x-8 -top-12 -z-10 h-[650px] overflow-hidden">
+        <div className="absolute -left-32 top-0 size-80 animate-[float_12s_ease-in-out_infinite] rounded-full bg-blue-400/15 blur-[100px]" />
+        <div className="absolute right-0 top-10 size-96 animate-[float_16s_ease-in-out_infinite_reverse] rounded-full bg-violet-400/15 blur-[110px]" />
+        <div className="absolute left-1/3 top-64 size-72 animate-[float_14s_ease-in-out_infinite] rounded-full bg-cyan-300/15 blur-[100px]" />
+      </div>
+
       {/* Welcome section */}
-      <section className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+      <section className="animate-[fade-up_0.6s_ease-out_both] flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
         <div>
-          <div className="mb-2 flex items-center gap-2">
-            <span className="size-2 rounded-full bg-emerald-500" />
-            <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+          <div className="mb-3 flex items-center gap-2">
+            <span className="relative flex size-2.5">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+              <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
+            </span>
+            <span className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">
               Operations overview
             </span>
           </div>
 
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          <h1 className="bg-gradient-to-r from-slate-950 via-blue-900 to-violet-800 bg-clip-text text-3xl font-extrabold tracking-tight text-transparent sm:text-4xl">
             Dashboard Overview
           </h1>
 
-          <p className="mt-2 text-sm text-slate-500">
-            Monitor your support performance and keep operations running
-            smoothly.
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-500">
+            Your operations command center. Monitor service performance,
+            maintain SLA compliance and keep support running smoothly.
           </p>
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <select
-            value={selectedOrganisationId}
-            onChange={(event) => setSelectedOrganisationId(event.target.value)}
-            disabled={isLoadingOrganisations || organisations.length === 0}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isLoadingOrganisations ? (
-              <option value="">Loading organisations...</option>
-            ) : (
-              organisations.map((organisation) => (
-                <option key={organisation.id} value={organisation.id}>
-                  {organisation.name}
-                </option>
-              ))
-            )}
-          </select>
+          <div className="rounded-xl border border-white/80 bg-white/65 p-1 shadow-lg shadow-slate-200/20 backdrop-blur-xl">
+            <select
+              value={selectedOrganisationId}
+              onChange={(event) =>
+                setSelectedOrganisationId(event.target.value)
+              }
+              disabled={isLoadingOrganisations || organisations.length === 0}
+              className="w-full cursor-pointer rounded-lg bg-transparent px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:min-w-48"
+            >
+              {isLoadingOrganisations ? (
+                <option value="">Loading organisations...</option>
+              ) : (
+                organisations.map((organisation) => (
+                  <option key={organisation.id} value={organisation.id}>
+                    {organisation.name}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
 
           <Link
             to="/tickets"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition-all hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-blue-600/30"
+            className="group inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-600/25 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-blue-600/30"
           >
-            <Plus className="size-4" />
+            <Plus className="size-4 transition-transform duration-300 group-hover:rotate-90" />
             Create Ticket
           </Link>
         </div>
@@ -152,10 +279,10 @@ function Dashboard() {
 
       {/* Error message */}
       {error && (
-        <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4">
+        <div className="flex items-start gap-3 rounded-2xl border border-rose-200/80 bg-rose-50/80 p-4 shadow-sm backdrop-blur-xl">
           <AlertCircle className="mt-0.5 size-5 shrink-0 text-rose-600" />
           <div>
-            <p className="text-sm font-semibold text-rose-800">
+            <p className="text-sm font-bold text-rose-800">
               Dashboard data unavailable
             </p>
             <p className="mt-1 text-xs leading-relaxed text-rose-700">
@@ -167,33 +294,45 @@ function Dashboard() {
 
       {/* KPI cards */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => {
+        {stats.map((stat, index) => {
           const Icon = stat.icon;
 
           return (
             <div
               key={stat.title}
-              className="group rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-200/30 transition-all duration-200 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg hover:shadow-slate-200/50"
+              style={{ animationDelay: `${index * 100}ms` }}
+              className={`group relative animate-[fade-up_0.65s_ease-out_both] overflow-hidden rounded-2xl border border-white/80 bg-white/60 p-5 shadow-lg ${stat.glow} backdrop-blur-2xl transition-all duration-300 hover:-translate-y-1.5 hover:border-white hover:bg-white/80 hover:shadow-xl`}
             >
-              <div className="flex items-center justify-between">
-                <p className="text-[13px] font-medium text-slate-500">
+              <div
+                className={`absolute -right-10 -top-10 size-32 rounded-full bg-gradient-to-br ${stat.accent} opacity-[0.07] blur-2xl transition-all duration-500 group-hover:scale-150 group-hover:opacity-15`}
+              />
+
+              <div className="relative flex items-center justify-between">
+                <p className="text-[13px] font-semibold text-slate-500">
                   {stat.title}
                 </p>
-
-                <div className={`rounded-xl p-2.5 ${stat.iconStyle}`}>
+                <div
+                  className={`rounded-xl p-2.5 ${stat.iconBg} ${stat.iconColor} transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3`}
+                >
                   <Icon className="size-[18px]" />
                 </div>
               </div>
 
-              <p className="mt-5 text-3xl font-bold tracking-tight text-slate-900">
+              <p className="relative mt-5 text-3xl font-extrabold tracking-tight text-slate-900">
                 {isLoadingSLA ? (
-                  <span className="inline-block h-9 w-16 animate-pulse rounded-lg bg-slate-100" />
+                  <span className="inline-block h-9 w-16 animate-pulse rounded-lg bg-slate-200/70" />
                 ) : (
                   stat.value
                 )}
               </p>
 
-              <p className="mt-3 text-xs text-slate-400">{stat.description}</p>
+              <p className="relative mt-3 text-xs text-slate-400">
+                {stat.description}
+              </p>
+
+              <div
+                className={`absolute bottom-0 left-0 h-1 w-full origin-left scale-x-0 bg-gradient-to-r ${stat.accent} transition-transform duration-500 group-hover:scale-x-100`}
+              />
             </div>
           );
         })}
@@ -202,10 +341,10 @@ function Dashboard() {
       {/* Main dashboard content */}
       <section className="grid gap-5 xl:grid-cols-3">
         {/* SLA overview */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/30 xl:col-span-2">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-5 sm:px-6">
+        <div className="animate-[fade-up_0.8s_ease-out_both] overflow-hidden rounded-2xl border border-white/80 bg-white/55 shadow-lg shadow-slate-300/10 backdrop-blur-2xl xl:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/70 px-5 py-5 sm:px-6">
             <div>
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 className="text-base font-extrabold text-slate-900">
                 SLA Performance
               </h2>
               <p className="mt-1 text-xs text-slate-500">
@@ -213,142 +352,52 @@ function Dashboard() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2 rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700">
+            <div className="flex items-center gap-2 rounded-full border border-emerald-200/70 bg-emerald-50/70 px-3 py-2 text-xs font-bold text-emerald-700">
+              <span className="relative flex size-2">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+                <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+              </span>
               <Activity className="size-3.5" />
               Live backend data
             </div>
           </div>
 
           <div className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
-            {/* Response SLA */}
-            <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-5">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-slate-700">
-                  Response SLA
-                </p>
-                <Clock className="size-4 text-blue-600" />
-              </div>
+            {renderSLASection(
+              "Response SLA",
+              slaData?.response_compliance_percent,
+              slaData?.response,
+              Clock,
+              "from-blue-500 to-cyan-400",
+            )}
 
-              {isLoadingSLA ? (
-                <div className="mt-5 h-8 w-20 animate-pulse rounded bg-slate-200" />
-              ) : (
-                <p className="mt-4 text-3xl font-bold text-slate-900">
-                  {slaData ? `${slaData.response_compliance_percent}%` : "—"}
-                </p>
-              )}
-
-              <div className="mt-5 space-y-3">
-                {[
-                  {
-                    label: "On track",
-                    value: slaData?.response.on_track,
-                    color: "bg-blue-500",
-                  },
-                  {
-                    label: "At risk",
-                    value: slaData?.response.at_risk,
-                    color: "bg-amber-500",
-                  },
-                  {
-                    label: "Breached",
-                    value: slaData?.response.breached,
-                    color: "bg-rose-500",
-                  },
-                  {
-                    label: "Met",
-                    value: slaData?.response.met,
-                    color: "bg-emerald-500",
-                  },
-                ].map((item) => (
-                  <div
-                    key={item.label}
-                    className="flex items-center justify-between text-xs"
-                  >
-                    <div className="flex items-center gap-2 text-slate-500">
-                      <span className={`size-2 rounded-full ${item.color}`} />
-                      {item.label}
-                    </div>
-                    <span className="font-semibold tabular-nums text-slate-700">
-                      {isLoadingSLA ? "—" : (item.value ?? "—")}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Resolution SLA */}
-            <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-5">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-slate-700">
-                  Resolution SLA
-                </p>
-                <CheckCircle2 className="size-4 text-emerald-600" />
-              </div>
-
-              {isLoadingSLA ? (
-                <div className="mt-5 h-8 w-20 animate-pulse rounded bg-slate-200" />
-              ) : (
-                <p className="mt-4 text-3xl font-bold text-slate-900">
-                  {slaData ? `${slaData.resolution_compliance_percent}%` : "—"}
-                </p>
-              )}
-
-              <div className="mt-5 space-y-3">
-                {[
-                  {
-                    label: "On track",
-                    value: slaData?.resolution.on_track,
-                    color: "bg-blue-500",
-                  },
-                  {
-                    label: "At risk",
-                    value: slaData?.resolution.at_risk,
-                    color: "bg-amber-500",
-                  },
-                  {
-                    label: "Breached",
-                    value: slaData?.resolution.breached,
-                    color: "bg-rose-500",
-                  },
-                  {
-                    label: "Met",
-                    value: slaData?.resolution.met,
-                    color: "bg-emerald-500",
-                  },
-                ].map((item) => (
-                  <div
-                    key={item.label}
-                    className="flex items-center justify-between text-xs"
-                  >
-                    <div className="flex items-center gap-2 text-slate-500">
-                      <span className={`size-2 rounded-full ${item.color}`} />
-                      {item.label}
-                    </div>
-                    <span className="font-semibold tabular-nums text-slate-700">
-                      {isLoadingSLA ? "—" : (item.value ?? "—")}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
+            {renderSLASection(
+              "Resolution SLA",
+              slaData?.resolution_compliance_percent,
+              slaData?.resolution,
+              CheckCircle2,
+              "from-emerald-500 to-teal-400",
+            )}
           </div>
 
-          <div className="border-t border-slate-100 px-6 py-3">
+          <div className="border-t border-white/70 px-6 py-3">
             <p className="text-[11px] text-slate-400">
-              SLA statistics retrieved from your ResolveIQ backend.
+              SLA statistics retrieved directly from your ResolveIQ backend.
             </p>
           </div>
         </div>
 
         {/* AI Operations panel */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-200/30 sm:p-6">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-md shadow-blue-500/20">
-              <Sparkles className="size-5" />
+        <div className="relative animate-[fade-up_0.9s_ease-out_both] overflow-hidden rounded-2xl border border-white/80 bg-white/60 p-5 shadow-lg shadow-violet-300/10 backdrop-blur-2xl sm:p-6">
+          <div className="pointer-events-none absolute -right-20 -top-20 size-56 animate-[float_15s_ease-in-out_infinite] rounded-full bg-violet-400/15 blur-[70px]" />
+
+          <div className="relative flex items-center gap-3">
+            <div className="flex size-11 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 via-indigo-500 to-violet-600 text-white shadow-lg shadow-indigo-500/25">
+              <Sparkles className="size-5 animate-pulse" />
             </div>
 
             <div>
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 className="text-base font-extrabold text-slate-900">
                 AI Operations
               </h2>
               <p className="text-[11px] text-slate-400">
@@ -357,7 +406,7 @@ function Dashboard() {
             </div>
           </div>
 
-          <div className="mt-6 rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50/80 to-indigo-50/60 p-4">
+          <div className="relative mt-6 rounded-xl border border-blue-200/60 bg-gradient-to-br from-blue-50/80 via-indigo-50/60 to-violet-50/80 p-4 backdrop-blur-xl">
             <div className="flex items-center gap-2">
               <Activity className="size-4 text-blue-600" />
               <span className="text-xs font-bold text-blue-900">
@@ -370,9 +419,14 @@ function Dashboard() {
               recommendations are planned capabilities. Live AI performance
               measurements are not yet connected.
             </p>
+
+            <div className="mt-4 flex items-center gap-2 text-[10px] font-semibold text-indigo-600">
+              <span className="size-1.5 animate-pulse rounded-full bg-indigo-500" />
+              Intelligence roadmap
+            </div>
           </div>
 
-          <div className="mt-6 rounded-xl border border-emerald-100 bg-emerald-50/70 p-4">
+          <div className="relative mt-4 rounded-xl border border-emerald-200/60 bg-gradient-to-br from-emerald-50/80 to-teal-50/60 p-4 backdrop-blur-xl">
             <div className="flex items-center gap-2">
               <ShieldCheck className="size-4 text-emerald-600" />
               <p className="text-xs font-bold text-emerald-900">
@@ -385,13 +439,18 @@ function Dashboard() {
               tickets that need attention.
             </p>
           </div>
+
+          <div className="relative mt-5 flex items-center gap-2 border-t border-white/70 pt-4 text-xs text-slate-400">
+            <ShieldCheck className="size-3.5 text-emerald-500" />
+            Human-reviewed operational workflows
+          </div>
         </div>
       </section>
 
       {/* Bottom information cards */}
       <section className="grid gap-4 sm:grid-cols-2">
-        <div className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-200/30">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+        <div className="group flex items-center gap-4 rounded-2xl border border-white/80 bg-white/55 p-5 shadow-md shadow-violet-200/10 backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:bg-white/80 hover:shadow-lg">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500/15 to-blue-500/15 text-violet-600 transition-transform duration-300 group-hover:scale-110">
             <Zap className="size-5" />
           </div>
 
@@ -405,9 +464,9 @@ function Dashboard() {
           </div>
         </div>
 
-        <div className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-200/30">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-            <ShieldCheck className="size-5" />
+        <div className="group flex items-center gap-4 rounded-2xl border border-white/80 bg-white/55 p-5 shadow-md shadow-emerald-200/10 backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:bg-white/80 hover:shadow-lg">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/15 to-teal-500/15 text-emerald-600 transition-transform duration-300 group-hover:scale-110">
+            <TrendingUp className="size-5" />
           </div>
 
           <div>

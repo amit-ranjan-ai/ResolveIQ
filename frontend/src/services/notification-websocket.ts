@@ -36,64 +36,85 @@ export function connectNotificationWebSocket({
   let stopped = false;
   let reconnectDelay = 2000;
 
+  function scheduleReconnect() {
+    if (stopped || reconnectTimer !== undefined) return;
+
+    reconnectTimer = window.setTimeout(() => {
+      reconnectTimer = undefined;
+      connect();
+    }, reconnectDelay);
+
+    reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+  }
+
   function connect() {
     if (stopped) return;
 
     const token = getAccessToken();
 
     if (!token) {
+      scheduleReconnect();
       return;
     }
 
-    const apiUrl = new URL(import.meta.env.VITE_API_BASE_URL);
+    try {
+      const apiUrl = new URL(import.meta.env.VITE_API_BASE_URL);
 
-    apiUrl.protocol = apiUrl.protocol === "https:" ? "wss:" : "ws:";
+      apiUrl.protocol = apiUrl.protocol === "https:" ? "wss:" : "ws:";
 
-    apiUrl.pathname =
-      `${apiUrl.pathname.replace(/\/$/, "")}` +
-      `/organisations/${encodeURIComponent(organisationId)}` +
-      "/notifications/ws";
+      apiUrl.pathname =
+        `${apiUrl.pathname.replace(/\/$/, "")}` +
+        `/organisations/${encodeURIComponent(organisationId)}` +
+        "/notifications/ws";
 
-    apiUrl.search = "";
+      apiUrl.search = "";
 
-    socket = new WebSocket(apiUrl.toString());
+      const currentSocket = new WebSocket(apiUrl.toString());
+      socket = currentSocket;
 
-    socket.onopen = () => {
-      socket?.send(JSON.stringify({ token }));
-    };
+      currentSocket.onopen = () => {
+        if (stopped || socket !== currentSocket) return;
 
-    socket.onmessage = (event: MessageEvent<string>) => {
-      try {
-        const data = JSON.parse(event.data) as WebSocketMessage;
+        currentSocket.send(JSON.stringify({ token }));
+      };
 
-        if (data.type === "CONNECTED") {
-          reconnectDelay = 2000;
-          onConnected?.();
+      currentSocket.onmessage = (event: MessageEvent<string>) => {
+        if (stopped || socket !== currentSocket) return;
+
+        try {
+          const data = JSON.parse(event.data) as WebSocketMessage;
+
+          if (data.type === "CONNECTED") {
+            reconnectDelay = 2000;
+            onConnected?.();
+          }
+
+          if (data.type === "NEW_NOTIFICATION" && data.notification) {
+            onNotification(data.notification);
+          }
+        } catch {
+          console.error("Invalid notification WebSocket message.");
         }
+      };
 
-        if (data.type === "NEW_NOTIFICATION" && data.notification) {
-          onNotification(data.notification);
+      currentSocket.onclose = () => {
+        if (socket !== currentSocket) return;
+
+        socket = null;
+        onDisconnected?.();
+        scheduleReconnect();
+      };
+
+      currentSocket.onerror = () => {
+        if (socket === currentSocket) {
+          currentSocket.close();
         }
-      } catch {
-        console.error("Invalid notification WebSocket message.");
-      }
-    };
-
-    socket.onclose = () => {
+      };
+    } catch (error) {
+      console.error("Failed to connect notification WebSocket:", error);
       onDisconnected?.();
-
-      if (!stopped) {
-        reconnectTimer = window.setTimeout(() => {
-          connect();
-        }, reconnectDelay);
-
-        reconnectDelay = Math.min(reconnectDelay * 2, 30000);
-      }
-    };
-
-    socket.onerror = () => {
-      socket?.close();
-    };
+      scheduleReconnect();
+    }
   }
 
   connect();
@@ -103,9 +124,14 @@ export function connectNotificationWebSocket({
 
     if (reconnectTimer !== undefined) {
       window.clearTimeout(reconnectTimer);
+      reconnectTimer = undefined;
     }
 
-    socket?.close();
+    const currentSocket = socket;
     socket = null;
+
+    if (currentSocket) {
+      currentSocket.close();
+    }
   };
 }

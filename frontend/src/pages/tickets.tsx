@@ -15,6 +15,8 @@ import {
   Sparkles,
   Copy,
   Loader2,
+  MessageSquare,
+  Send,
 } from "lucide-react";
 
 import {
@@ -22,7 +24,7 @@ import {
   type CreateTicketData,
 } from "@/components/layout/create-ticket-dialog";
 
-import { useOrganisation } from "@/contexts/organisation-context";
+import { useOrganisation } from "@/contexts/use-organisation";
 import {
   getOrganisationTickets,
   createOrganisationTicket,
@@ -34,6 +36,11 @@ import {
   getTicketActivities,
   type TicketActivity,
 } from "@/services/ticket-activities";
+import {
+  getTicketComments,
+  createTicketComment,
+  type TicketComment,
+} from "@/services/ticket-comments";
 import {
   suggestTicketReply,
   type TicketReplySuggestionResponse,
@@ -113,20 +120,60 @@ const availableStatuses = [
   "Reopened",
 ];
 
+interface OrganisationTicketResult {
+  organisationId: string;
+  tickets: OrganisationTicket[];
+}
+
+interface TicketLoadingState {
+  organisationId: string;
+  isLoading: boolean;
+  error: string;
+}
+
+interface MembershipResult {
+  organisationId: string;
+  id: string;
+  role: string;
+  error: string;
+}
+
 export function Tickets() {
   const { selectedOrganisationId } = useOrganisation();
 
-  const [tickets, setTickets] = useState<OrganisationTicket[]>([]);
-  const [membershipId, setMembershipId] = useState("");
-  const [membershipRole, setMembershipRole] = useState("");
-  const [activities, setActivities] = useState<TicketActivity[]>([]);
+  const [ticketResult, setTicketResult] =
+    useState<OrganisationTicketResult | null>(null);
 
-  const [replySuggestion, setReplySuggestion] =
-    useState<TicketReplySuggestionResponse | null>(null);
-  const [replyDraft, setReplyDraft] = useState("");
-  const [isGeneratingReply, setIsGeneratingReply] = useState(false);
-  const [replyError, setReplyError] = useState("");
-  const [copySuccess, setCopySuccess] = useState(false);
+  const tickets =
+    ticketResult?.organisationId === selectedOrganisationId
+      ? ticketResult.tickets
+      : [];
+
+  const [ticketLoadingState, setTicketLoadingState] =
+    useState<TicketLoadingState | null>(null);
+
+  const isLoading = selectedOrganisationId
+    ? ticketLoadingState?.organisationId === selectedOrganisationId
+      ? ticketLoadingState.isLoading
+      : true
+    : false;
+
+  const error =
+    ticketLoadingState?.organisationId === selectedOrganisationId
+      ? ticketLoadingState.error
+      : "";
+
+  const [membershipResult, setMembershipResult] =
+    useState<MembershipResult | null>(null);
+
+  const currentMembership =
+    membershipResult?.organisationId === selectedOrganisationId
+      ? membershipResult
+      : null;
+
+  const membershipId = currentMembership?.id ?? "";
+  const membershipRole = currentMembership?.role ?? "";
+  const membershipError = currentMembership?.error ?? "";
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -135,13 +182,48 @@ export function Tickets() {
   const [selectedTicket, setSelectedTicket] =
     useState<OrganisationTicket | null>(null);
 
-  const [isLoading, setIsLoading] = useState(true);
+  const selectedTicketId = selectedTicket?.id ?? null;
+
+  const [activityResult, setActivityResult] = useState<{
+    ticketId: string;
+    activities: TicketActivity[];
+  } | null>(null);
+
+  const [commentResult, setCommentResult] = useState<{
+    ticketId: string;
+    comments: TicketComment[];
+  } | null>(null);
+
+  const [isLoadingComments, setIsLoadingComments] = useState(false);
+  const [isSubmittingComment, setIsSubmittingComment] = useState(false);
+  const [commentDraft, setCommentDraft] = useState("");
+  const [isInternalNote, setIsInternalNote] = useState(false);
+  const [commentsError, setCommentsError] = useState("");
+
+  const comments =
+    commentResult?.ticketId === selectedTicketId ? commentResult.comments : [];
+
+  const canAddInternalNote = ["OWNER", "ADMIN", "AGENT"].includes(
+    membershipRole,
+  );
+
+  const activities =
+    activityResult?.ticketId === selectedTicketId
+      ? activityResult.activities
+      : [];
+
+  const isLoadingActivities =
+    selectedTicketId !== null && activityResult?.ticketId !== selectedTicketId;
+
+  const [replySuggestion, setReplySuggestion] =
+    useState<TicketReplySuggestionResponse | null>(null);
+  const [replyDraft, setReplyDraft] = useState("");
+  const [isGeneratingReply, setIsGeneratingReply] = useState(false);
+  const [replyError, setReplyError] = useState("");
+  const [copySuccess, setCopySuccess] = useState(false);
+
   const [isCreating, setIsCreating] = useState(false);
   const [updatingTicketId, setUpdatingTicketId] = useState("");
-  const [isLoadingActivities, setIsLoadingActivities] = useState(false);
-
-  const [error, setError] = useState("");
-  const [membershipError, setMembershipError] = useState("");
   const [actionError, setActionError] = useState("");
 
   const selectedTicketIdRef = useRef<string | null>(null);
@@ -149,6 +231,23 @@ export function Tickets() {
   const canGenerateAIReply = ["OWNER", "ADMIN", "AGENT"].includes(
     membershipRole,
   );
+
+  function handleSelectTicket(ticket: OrganisationTicket) {
+    selectedTicketIdRef.current = ticket.id;
+
+    setReplySuggestion(null);
+    setReplyDraft("");
+    setReplyError("");
+    setCopySuccess(false);
+    setIsGeneratingReply(false);
+
+    setCommentDraft("");
+    setIsInternalNote(false);
+    setCommentsError("");
+
+    setActionError("");
+    setSelectedTicket(ticket);
+  }
 
   async function handleGenerateAIReply() {
     if (!selectedTicket || !canGenerateAIReply || isGeneratingReply) {
@@ -201,50 +300,127 @@ export function Tickets() {
     }
   }
 
+  async function handleAddComment() {
+    if (!selectedTicket || !commentDraft.trim() || isSubmittingComment) {
+      return;
+    }
+
+    if (isInternalNote && !canAddInternalNote) {
+      return;
+    }
+
+    const ticketId = selectedTicket.id;
+    const message = commentDraft.trim();
+
+    setIsSubmittingComment(true);
+    setCommentsError("");
+
+    try {
+      const newComment = await createTicketComment(ticketId, {
+        message,
+        is_internal: isInternalNote,
+      });
+
+      if (selectedTicketIdRef.current === ticketId) {
+        setCommentResult((previous) => ({
+          ticketId,
+          comments:
+            previous?.ticketId === ticketId
+              ? [...previous.comments, newComment]
+              : [newComment],
+        }));
+
+        setCommentDraft("");
+        setIsInternalNote(false);
+      }
+    } catch (err) {
+      console.error("Failed to add ticket comment:", err);
+
+      if (selectedTicketIdRef.current === ticketId) {
+        setCommentsError("Unable to add your comment. Please try again.");
+      }
+    } finally {
+      setIsSubmittingComment(false);
+    }
+  }
+
   async function loadTickets(organisationId: string) {
-    setIsLoading(true);
-    setError("");
+    setTicketLoadingState({
+      organisationId,
+      isLoading: true,
+      error: "",
+    });
 
     try {
       const data = await getOrganisationTickets(organisationId);
-      setTickets(data);
+
+      setTicketResult({
+        organisationId,
+        tickets: data,
+      });
     } catch (err) {
       console.error("Failed to load tickets:", err);
-      setError("Unable to load tickets. Please try again.");
-    } finally {
-      setIsLoading(false);
+
+      setTicketLoadingState({
+        organisationId,
+        isLoading: false,
+        error: "Unable to load tickets. Please try again.",
+      });
+
+      return;
     }
+
+    setTicketLoadingState({
+      organisationId,
+      isLoading: false,
+      error: "",
+    });
   }
 
   useEffect(() => {
     if (!selectedOrganisationId) {
-      setTickets([]);
-      setIsLoading(false);
       return;
     }
 
+    const organisationId = selectedOrganisationId;
     let active = true;
 
     async function fetchTickets() {
-      setIsLoading(true);
-      setError("");
+      setTicketLoadingState({
+        organisationId,
+        isLoading: true,
+        error: "",
+      });
 
       try {
-        const data = await getOrganisationTickets(selectedOrganisationId);
+        const data = await getOrganisationTickets(organisationId);
 
         if (active) {
-          setTickets(data);
+          setTicketResult({
+            organisationId,
+            tickets: data,
+          });
+
+          setTicketLoadingState({
+            organisationId,
+            isLoading: false,
+            error: "",
+          });
         }
       } catch (err) {
         console.error("Failed to load tickets:", err);
 
         if (active) {
-          setError("Unable to load tickets. Please try again.");
-          setTickets([]);
-        }
-      } finally {
-        if (active) {
-          setIsLoading(false);
+          setTicketResult({
+            organisationId,
+            tickets: [],
+          });
+
+          setTicketLoadingState({
+            organisationId,
+            isLoading: false,
+            error: "Unable to load tickets. Please try again.",
+          });
         }
       }
     }
@@ -257,37 +433,35 @@ export function Tickets() {
   }, [selectedOrganisationId]);
 
   useEffect(() => {
-    setMembershipId("");
-    setMembershipRole("");
-
     if (!selectedOrganisationId) {
-      setMembershipError("");
       return;
     }
 
+    const organisationId = selectedOrganisationId;
     let active = true;
 
     async function fetchMembership() {
-      setMembershipError("");
-
       try {
-        const membership = await getMyOrganisationMembership(
-          selectedOrganisationId,
-        );
+        const membership = await getMyOrganisationMembership(organisationId);
 
         if (active) {
-          setMembershipId(membership.id);
-          setMembershipRole(membership.role);
+          setMembershipResult({
+            organisationId,
+            id: membership.id,
+            role: membership.role,
+            error: "",
+          });
         }
       } catch (err) {
         console.error("Failed to load organisation membership:", err);
 
         if (active) {
-          setMembershipId("");
-          setMembershipRole("");
-          setMembershipError(
-            "Your active organisation membership could not be loaded.",
-          );
+          setMembershipResult({
+            organisationId,
+            id: "",
+            role: "",
+            error: "Your active organisation membership could not be loaded.",
+          });
         }
       }
     }
@@ -300,44 +474,35 @@ export function Tickets() {
   }, [selectedOrganisationId]);
 
   useEffect(() => {
-    selectedTicketIdRef.current = selectedTicket?.id ?? null;
+    selectedTicketIdRef.current = selectedTicketId;
 
-    setReplySuggestion(null);
-    setReplyDraft("");
-    setReplyError("");
-    setCopySuccess(false);
-    setIsGeneratingReply(false);
-
-    if (!selectedTicket) {
-      setActivities([]);
-      setIsLoadingActivities(false);
+    if (!selectedTicketId) {
       return;
     }
 
-    const ticketId = selectedTicket.id;
-
+    const ticketId = selectedTicketId;
     let active = true;
 
     async function fetchActivities() {
-      setIsLoadingActivities(true);
-      setActionError("");
-
       try {
         const data = await getTicketActivities(ticketId);
 
         if (active) {
-          setActivities(data);
+          setActivityResult({
+            ticketId,
+            activities: data,
+          });
         }
       } catch (err) {
         console.error("Failed to load ticket activities:", err);
 
         if (active) {
-          setActivities([]);
+          setActivityResult({
+            ticketId,
+            activities: [],
+          });
+
           setActionError("Unable to load ticket activity history.");
-        }
-      } finally {
-        if (active) {
-          setIsLoadingActivities(false);
         }
       }
     }
@@ -347,21 +512,62 @@ export function Tickets() {
     return () => {
       active = false;
     };
-  }, [selectedTicket?.id]);
+  }, [selectedTicketId]);
+
+  useEffect(() => {
+    if (!selectedTicketId) {
+      setIsLoadingComments(false);
+      return;
+    }
+
+    const ticketId = selectedTicketId;
+    let active = true;
+
+    async function fetchComments() {
+      setIsLoadingComments(true);
+      setCommentsError("");
+
+      try {
+        const data = await getTicketComments(ticketId);
+
+        if (active && selectedTicketIdRef.current === ticketId) {
+          setCommentResult({
+            ticketId,
+            comments: data,
+          });
+        }
+      } catch (err) {
+        console.error("Failed to load ticket comments:", err);
+
+        if (active && selectedTicketIdRef.current === ticketId) {
+          setCommentsError("Unable to load comments. Please try again.");
+        }
+      } finally {
+        if (active) {
+          setIsLoadingComments(false);
+        }
+      }
+    }
+
+    void fetchComments();
+
+    return () => {
+      active = false;
+    };
+  }, [selectedTicketId]);
 
   async function handleCreateTicket(data: CreateTicketData): Promise<boolean> {
     if (!selectedOrganisationId || !membershipId) {
-      setMembershipError(
-        "Your organisation membership is not available. Please try refreshing.",
-      );
       return false;
     }
+
+    const organisationId = selectedOrganisationId;
 
     setIsCreating(true);
     setActionError("");
 
     try {
-      const newTicket = await createOrganisationTicket(selectedOrganisationId, {
+      const newTicket = await createOrganisationTicket(organisationId, {
         requester_membership_id: membershipId,
         category_id: data.category_id,
         subject: data.subject,
@@ -371,7 +577,14 @@ export function Tickets() {
         source: "WEB",
       });
 
-      setTickets((previous) => [newTicket, ...previous]);
+      setTicketResult((previous) => ({
+        organisationId,
+        tickets:
+          previous?.organisationId === organisationId
+            ? [newTicket, ...previous.tickets]
+            : [newTicket],
+      }));
+
       setDialogOpen(false);
 
       return true;
@@ -406,11 +619,22 @@ export function Tickets() {
         status: newStatus,
       });
 
-      setTickets((previous) =>
-        previous.map((ticket) =>
-          ticket.id === ticketId ? updatedTicket : ticket,
-        ),
-      );
+      const organisationId = selectedOrganisationId;
+
+      if (organisationId) {
+        setTicketResult((previous) => {
+          if (previous?.organisationId !== organisationId) {
+            return previous;
+          }
+
+          return {
+            organisationId,
+            tickets: previous.tickets.map((ticket) =>
+              ticket.id === ticketId ? updatedTicket : ticket,
+            ),
+          };
+        });
+      }
 
       setSelectedTicket((previous) =>
         previous?.id === ticketId ? updatedTicket : previous,
@@ -475,7 +699,7 @@ export function Tickets() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="tickets-glass relative isolate space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
@@ -495,7 +719,7 @@ export function Tickets() {
               }
             }}
             disabled={!selectedOrganisationId || isLoading}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors hover:bg-accent disabled:opacity-50"
+            className="glass glass-border inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-300 hover:-translate-y-0.5 hover:bg-primary/5 disabled:opacity-50"
           >
             <RefreshCw
               className={`size-4 ${isLoading ? "animate-spin" : ""}`}
@@ -507,7 +731,7 @@ export function Tickets() {
             type="button"
             onClick={() => setDialogOpen(true)}
             disabled={!selectedOrganisationId || !membershipId}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-blue-500 px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/30 disabled:opacity-50"
           >
             <Plus className="size-4" />
             Create Ticket
@@ -516,7 +740,7 @@ export function Tickets() {
       </div>
 
       {error && (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-600">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-600 backdrop-blur-xl">
           <span>{error}</span>
           <button
             type="button"
@@ -533,13 +757,13 @@ export function Tickets() {
       )}
 
       {membershipError && (
-        <div className="rounded-lg border border-orange-500/20 bg-orange-500/5 px-4 py-3 text-sm text-orange-700">
+        <div className="rounded-xl border border-orange-500/20 bg-orange-500/5 px-4 py-3 text-sm text-orange-700 backdrop-blur-xl">
           {membershipError}
         </div>
       )}
 
       {actionError && (
-        <div className="rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-600">
+        <div className="rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-600 backdrop-blur-xl">
           {actionError}
         </div>
       )}
@@ -551,7 +775,7 @@ export function Tickets() {
           return (
             <div
               key={card.label}
-              className="rounded-xl border bg-card p-5 shadow-sm"
+              className="glass glass-hover group relative overflow-hidden rounded-2xl p-5 shadow-lg shadow-primary/5 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-primary/10"
             >
               <div className="flex items-center justify-between">
                 <p className="text-sm font-medium text-muted-foreground">
@@ -559,13 +783,13 @@ export function Tickets() {
                 </p>
 
                 <div
-                  className={`flex size-10 items-center justify-center rounded-lg ${card.background} ${card.color}`}
+                  className={`flex size-10 items-center justify-center rounded-xl ${card.background} ${card.color} transition-transform duration-300 group-hover:scale-110`}
                 >
                   <Icon className="size-5" />
                 </div>
               </div>
 
-              <p className="mt-4 text-3xl font-bold tracking-tight">
+              <p className="mt-4 text-3xl font-bold tracking-tight tabular-nums transition-all duration-300 group-hover:scale-105">
                 {isLoading ? "—" : card.value}
               </p>
             </div>
@@ -573,8 +797,8 @@ export function Tickets() {
         })}
       </div>
 
-      <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
-        <div className="border-b p-5">
+      <section className="glass-strong glass-border relative overflow-hidden rounded-2xl shadow-xl shadow-primary/5 backdrop-blur-2xl transition-all duration-300">
+        <div className="border-b border-white/10 p-5">
           <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div>
               <h2 className="font-semibold">All Tickets</h2>
@@ -584,7 +808,7 @@ export function Tickets() {
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row">
-              <div className="flex items-center gap-2 rounded-lg border px-3">
+              <div className="glass-border flex items-center gap-2 rounded-xl border bg-white/10 px-3 backdrop-blur-xl transition-all duration-200 focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/10 dark:bg-white/[0.03]">
                 <Search className="size-4 shrink-0 text-muted-foreground" />
 
                 <input
@@ -597,7 +821,7 @@ export function Tickets() {
                 />
               </div>
 
-              <div className="flex items-center gap-2 rounded-lg border px-3">
+              <div className="glass-border flex items-center gap-2 rounded-xl border bg-white/10 px-3 backdrop-blur-xl transition-all duration-200 focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/10 dark:bg-white/[0.03]">
                 <Filter className="size-4 shrink-0 text-muted-foreground" />
 
                 <select
@@ -620,7 +844,7 @@ export function Tickets() {
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[950px] text-left text-sm">
-            <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
+            <thead className="border-b border-white/10 bg-white/20 text-xs uppercase tracking-wider text-muted-foreground backdrop-blur-xl dark:bg-white/[0.03]">
               <tr>
                 <th className="px-5 py-4 font-medium">Ticket</th>
                 <th className="px-5 py-4 font-medium">Requester</th>
@@ -630,19 +854,19 @@ export function Tickets() {
               </tr>
             </thead>
 
-            <tbody className="divide-y">
+            <tbody className="divide-y divide-white/10">
               {filteredTickets.map((ticket) => (
                 <tr
                   key={ticket.id}
-                  className="transition-colors hover:bg-muted/30"
+                  className="group/row transition-all duration-200 hover:bg-primary/[0.04] hover:shadow-[inset_3px_0_0_0_var(--color-primary)]"
                 >
                   <td className="px-5 py-4">
                     <button
                       type="button"
-                      onClick={() => setSelectedTicket(ticket)}
+                      onClick={() => handleSelectTicket(ticket)}
                       className="text-left"
                     >
-                      <span className="font-semibold text-primary hover:underline">
+                      <span className="font-semibold text-primary transition-colors hover:text-blue-500 hover:underline">
                         {ticket.ticket_number}
                       </span>
                       <span className="mt-1 block text-xs text-muted-foreground">
@@ -671,7 +895,7 @@ export function Tickets() {
                         void handleStatusChange(ticket.id, event.target.value)
                       }
                       aria-label={`Update status for ${ticket.ticket_number}`}
-                      className={`rounded-full border-0 px-3 py-1.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50 ${getStatusStyle(ticket.status)}`}
+                      className={`rounded-full border-0 px-3 py-1.5 text-xs font-semibold outline-none transition-all duration-200 focus:ring-2 focus:ring-primary/30 disabled:opacity-50 ${getStatusStyle(ticket.status)}`}
                     >
                       {availableStatuses.map((status) => (
                         <option key={status} value={status}>
@@ -714,7 +938,7 @@ export function Tickets() {
           </table>
         </div>
 
-        <div className="border-t px-5 py-4 text-xs text-muted-foreground">
+        <div className="border-t border-white/10 px-5 py-4 text-xs text-muted-foreground">
           Showing {filteredTickets.length} of {tickets.length} tickets
         </div>
       </section>
@@ -729,9 +953,10 @@ export function Tickets() {
 
       {selectedTicket && (
         <div
-          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4 backdrop-blur-md"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
+              selectedTicketIdRef.current = null;
               setSelectedTicket(null);
             }
           }}
@@ -740,9 +965,9 @@ export function Tickets() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="ticket-details-title"
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border bg-background shadow-xl"
+            className="glass-strong glass-border max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl shadow-2xl shadow-black/20 backdrop-blur-2xl animate-in fade-in zoom-in-95 duration-200"
           >
-            <div className="flex items-center justify-between border-b p-5">
+            <div className="flex items-center justify-between border-b border-white/10 p-5">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Ticket Details
@@ -757,9 +982,12 @@ export function Tickets() {
 
               <button
                 type="button"
-                onClick={() => setSelectedTicket(null)}
+                onClick={() => {
+                  selectedTicketIdRef.current = null;
+                  setSelectedTicket(null);
+                }}
                 aria-label="Close ticket details"
-                className="rounded-lg p-2 text-muted-foreground hover:bg-accent"
+                className="rounded-xl p-2 text-muted-foreground transition-all duration-200 hover:rotate-90 hover:bg-primary/10 hover:text-primary"
               >
                 <X className="size-5" />
               </button>
@@ -776,7 +1004,7 @@ export function Tickets() {
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="rounded-lg border p-4">
+                <div className="glass glass-border rounded-xl p-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
                   <p className="text-xs text-muted-foreground">Requester</p>
                   <p className="mt-1 font-semibold">
                     {selectedTicket.requester_membership_id === membershipId
@@ -785,7 +1013,7 @@ export function Tickets() {
                   </p>
                 </div>
 
-                <div className="rounded-lg border p-4">
+                <div className="glass glass-border rounded-xl p-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
                   <p className="text-xs text-muted-foreground">Priority</p>
                   <p
                     className={`mt-1 font-semibold ${getPriorityStyle(selectedTicket.priority)}`}
@@ -794,17 +1022,17 @@ export function Tickets() {
                   </p>
                 </div>
 
-                <div className="rounded-lg border p-4">
+                <div className="glass glass-border rounded-xl p-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
                   <p className="text-xs text-muted-foreground">Impact</p>
                   <p className="mt-1 font-semibold">{selectedTicket.impact}</p>
                 </div>
 
-                <div className="rounded-lg border p-4">
+                <div className="glass glass-border rounded-xl p-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
                   <p className="text-xs text-muted-foreground">Urgency</p>
                   <p className="mt-1 font-semibold">{selectedTicket.urgency}</p>
                 </div>
 
-                <div className="rounded-lg border p-4 sm:col-span-2">
+                <div className="glass glass-border rounded-xl p-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md sm:col-span-2">
                   <p className="text-xs text-muted-foreground">Created Date</p>
                   <p className="mt-1 font-semibold">
                     {formatDateTime(selectedTicket.created_at)}
@@ -812,7 +1040,7 @@ export function Tickets() {
                 </div>
               </div>
 
-              <div className="rounded-lg border p-4">
+              <div className="glass glass-border rounded-xl p-4">
                 <label
                   htmlFor="details-ticket-status"
                   className="text-sm font-semibold"
@@ -830,7 +1058,7 @@ export function Tickets() {
                       event.target.value,
                     )
                   }
-                  className={`mt-2 w-full rounded-lg border px-3 py-2 text-sm font-semibold outline-none focus:ring-2 focus:ring-primary/30 ${getStatusStyle(selectedTicket.status)}`}
+                  className={`mt-2 w-full rounded-xl border bg-white/10 px-3 py-2 text-sm font-semibold outline-none backdrop-blur-xl focus:ring-2 focus:ring-primary/30 dark:bg-white/[0.03] ${getStatusStyle(selectedTicket.status)}`}
                 >
                   {availableStatuses.map((status) => (
                     <option key={status} value={status}>
@@ -841,13 +1069,17 @@ export function Tickets() {
               </div>
 
               {actionError && (
-                <p className="text-sm text-red-600">{actionError}</p>
+                <p className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-sm text-red-600">
+                  {actionError}
+                </p>
               )}
 
               {canGenerateAIReply && (
-                <section className="space-y-4 rounded-xl border p-4">
+                <section className="glass glass-border relative space-y-4 overflow-hidden rounded-2xl p-5 shadow-lg shadow-primary/5">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="size-5 text-primary" />
+                    <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                      <Sparkles className="size-5" />
+                    </div>
                     <div>
                       <h3 className="font-semibold">AI Suggested Reply</h3>
                       <p className="text-xs text-muted-foreground">
@@ -860,7 +1092,7 @@ export function Tickets() {
                     type="button"
                     onClick={() => void handleGenerateAIReply()}
                     disabled={isGeneratingReply}
-                    className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-blue-500 px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {isGeneratingReply ? (
                       <Loader2 className="size-4 animate-spin" />
@@ -886,7 +1118,7 @@ export function Tickets() {
                         }}
                         rows={7}
                         aria-label="Editable AI suggested reply"
-                        className="w-full resize-y rounded-lg border bg-background p-3 text-sm leading-6 outline-none focus:ring-2 focus:ring-primary/30"
+                        className="w-full resize-y rounded-xl border border-white/10 bg-white/20 p-3 text-sm leading-6 outline-none backdrop-blur-xl transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/20 dark:bg-white/[0.03]"
                       />
 
                       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -899,14 +1131,14 @@ export function Tickets() {
                           type="button"
                           onClick={() => void handleCopyAIReply()}
                           disabled={!replyDraft.trim()}
-                          className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
+                          className="glass glass-border inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-200 hover:bg-primary/10 disabled:opacity-50"
                         >
                           <Copy className="size-4" />
                           {copySuccess ? "Copied!" : "Copy Reply"}
                         </button>
                       </div>
 
-                      <p className="text-xs text-amber-700 dark:text-amber-400">
+                      <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-400">
                         Human review required. Check and edit this draft before
                         sending it to the requester. ResolveIQ will not send it
                         automatically.
@@ -916,9 +1148,173 @@ export function Tickets() {
                 </section>
               )}
 
+              {/* Comments and Internal Notes */}
+              <section className="glass glass-border space-y-4 rounded-2xl p-5 shadow-lg shadow-primary/5">
+                <div className="flex items-center gap-2">
+                  <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <MessageSquare className="size-5" />
+                  </div>
+
+                  <div>
+                    <h3 className="font-semibold">
+                      Comments &amp; Internal Notes
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Discuss this ticket and keep relevant updates together.
+                    </p>
+                  </div>
+                </div>
+
+                {commentsError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-sm text-red-600"
+                  >
+                    {commentsError}
+                  </div>
+                )}
+
+                <div className="space-y-3">
+                  {isLoadingComments ? (
+                    <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+                      <Loader2 className="size-4 animate-spin" />
+                      Loading comments...
+                    </div>
+                  ) : comments.length > 0 ? (
+                    comments.map((comment) => (
+                      <article
+                        key={comment.id}
+                        className={`rounded-xl border p-4 backdrop-blur-xl ${
+                          comment.is_internal
+                            ? "border-amber-500/20 bg-amber-500/5"
+                            : "border-white/10 bg-white/10 dark:bg-white/[0.03]"
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold">
+                              {comment.author_membership_id === membershipId
+                                ? "You"
+                                : "Organisation member"}
+                            </span>
+
+                            {comment.is_internal && (
+                              <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                                Internal note
+                              </span>
+                            )}
+                          </div>
+
+                          <time
+                            dateTime={comment.created_at}
+                            className="text-xs text-muted-foreground"
+                          >
+                            {formatDateTime(comment.created_at)}
+                          </time>
+                        </div>
+
+                        <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">
+                          {comment.message}
+                        </p>
+                      </article>
+                    ))
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-white/15 bg-white/[0.03] px-4 py-6 text-center">
+                      <MessageSquare className="mx-auto size-6 text-muted-foreground/60" />
+                      <p className="mt-2 text-sm font-medium">
+                        No comments yet
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Add the first comment to this ticket.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-3 border-t border-white/10 pt-4">
+                  <label
+                    htmlFor="ticket-comment"
+                    className="text-sm font-semibold"
+                  >
+                    Add a comment
+                  </label>
+
+                  <textarea
+                    id="ticket-comment"
+                    value={commentDraft}
+                    onChange={(event) => {
+                      setCommentDraft(event.target.value);
+                      if (commentsError) {
+                        setCommentsError("");
+                      }
+                    }}
+                    placeholder="Write your comment..."
+                    rows={4}
+                    maxLength={10000}
+                    disabled={isSubmittingComment}
+                    className="w-full resize-y rounded-xl border border-white/10 bg-white/20 p-3 text-sm leading-6 outline-none backdrop-blur-xl transition-all placeholder:text-muted-foreground/70 focus:border-primary/40 focus:ring-2 focus:ring-primary/20 disabled:opacity-60 dark:bg-white/[0.03]"
+                  />
+
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-2">
+                      {canAddInternalNote && (
+                        <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+                          <input
+                            type="checkbox"
+                            checked={isInternalNote}
+                            onChange={(event) =>
+                              setIsInternalNote(event.target.checked)
+                            }
+                            disabled={isSubmittingComment}
+                            className="size-4 rounded border-white/20 accent-primary focus:ring-primary/30"
+                          />
+                          Internal note
+                        </label>
+                      )}
+
+                      <p className="text-xs text-muted-foreground">
+                        {commentDraft.length}/10000 characters
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleAddComment()}
+                      disabled={
+                        !commentDraft.trim() ||
+                        isSubmittingComment ||
+                        (isInternalNote && !canAddInternalNote)
+                      }
+                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-blue-500 px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isSubmittingComment ? (
+                        <Loader2 className="size-4 animate-spin" />
+                      ) : (
+                        <Send className="size-4" />
+                      )}
+                      {isSubmittingComment
+                        ? "Posting..."
+                        : isInternalNote
+                          ? "Post Internal Note"
+                          : "Post Comment"}
+                    </button>
+                  </div>
+
+                  {isInternalNote && (
+                    <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-400">
+                      Internal notes are visible to authorised support staff and
+                      are not shown to requesters.
+                    </p>
+                  )}
+                </div>
+              </section>
+
+              {/* Activity History */}
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
-                  <History className="size-5 text-primary" />
+                  <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <History className="size-5" />
+                  </div>
                   <div>
                     <h3 className="font-semibold">Activity History</h3>
                     <p className="text-xs text-muted-foreground">
@@ -959,11 +1355,14 @@ export function Tickets() {
               </div>
             </div>
 
-            <div className="flex justify-end border-t p-5">
+            <div className="flex justify-end border-t border-white/10 p-5">
               <button
                 type="button"
-                onClick={() => setSelectedTicket(null)}
-                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                onClick={() => {
+                  selectedTicketIdRef.current = null;
+                  setSelectedTicket(null);
+                }}
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-blue-500 px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl"
               >
                 <Eye className="size-4" />
                 Close Details

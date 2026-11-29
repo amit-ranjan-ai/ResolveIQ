@@ -1,5 +1,6 @@
 import asyncio
 import uuid
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
 import pytest
@@ -114,7 +115,7 @@ def authenticate(client, context):
     client.headers.update({"Authorization": f"Bearer {context['access_token']}"})
 
 
-# Existing notification API tests
+# Notification API tests
 
 
 def test_list_notifications(client, db_session_factory):
@@ -246,7 +247,7 @@ def test_notifications_require_authentication(client, db_session_factory):
     assert response.status_code == 401
 
 
-# New WebSocket tests
+# WebSocket tests
 
 
 def test_websocket_connection_success(client, db_session_factory):
@@ -377,6 +378,160 @@ def test_send_to_member_removes_disconnected_connection():
 
     websocket = AsyncMock()
     websocket.send_json.side_effect = RuntimeError("Connection closed")
+
+    connection_manager.connect(membership_id, websocket)
+
+    asyncio.run(
+        connection_manager.send_to_member(
+            membership_id,
+            {"type": "NEW_NOTIFICATION"},
+        )
+    )
+
+    websocket.send_json.assert_awaited_once()
+    assert membership_id not in connection_manager.active_connections
+
+
+# Additional notification reliability tests
+
+
+def test_notifications_are_returned_newest_first(client, db_session_factory):
+    context = create_notification_context(db_session_factory)
+    authenticate(client, context)
+
+    first_id = add_notification(db_session_factory, context, "Older notification")
+    second_id = add_notification(db_session_factory, context, "Newer notification")
+
+    now = datetime.now(UTC)
+
+    with db_session_factory() as db:
+        first = db.get(Notification, uuid.UUID(first_id))
+        second = db.get(Notification, uuid.UUID(second_id))
+
+        first.created_at = now - timedelta(minutes=10)
+        second.created_at = now
+
+        db.commit()
+
+    response = client.get(
+        f"/api/v1/organisations/{context['organisation_id']}/notifications"
+    )
+
+    assert response.status_code == 200
+
+    notifications = response.json()
+
+    assert len(notifications) == 2
+    assert notifications[0]["id"] == second_id
+    assert notifications[1]["id"] == first_id
+
+
+def test_repeated_mark_as_read_preserves_read_timestamp(
+    client,
+    db_session_factory,
+):
+    context = create_notification_context(db_session_factory)
+    authenticate(client, context)
+
+    notification_id = add_notification(db_session_factory, context)
+
+    url = (
+        f"/api/v1/organisations/{context['organisation_id']}"
+        f"/notifications/{notification_id}/read"
+    )
+
+    first_response = client.patch(url)
+
+    assert first_response.status_code == 200
+    assert first_response.json()["is_read"] is True
+
+    original_read_at = first_response.json()["read_at"]
+
+    second_response = client.patch(url)
+
+    assert second_response.status_code == 200
+    assert second_response.json()["is_read"] is True
+    assert second_response.json()["read_at"] == original_read_at
+
+
+def test_notifications_are_isolated_between_organisations(
+    client,
+    db_session_factory,
+):
+    context = create_notification_context(db_session_factory)
+    authenticate(client, context)
+
+    add_notification(db_session_factory, context, "First organisation notification")
+
+    with db_session_factory() as db:
+        second_organisation = Organisation(
+            name="Second Notification Organisation",
+            slug=f"second-notification-{uuid.uuid4().hex[:8]}",
+            status="ACTIVE",
+        )
+        db.add(second_organisation)
+        db.flush()
+
+        second_membership = OrganisationMembership(
+            organisation_id=second_organisation.id,
+            user_id=uuid.UUID(context["user_id"]),
+            role="OWNER",
+            is_active=True,
+        )
+        db.add(second_membership)
+        db.flush()
+
+        second_notification = Notification(
+            organisation_id=second_organisation.id,
+            recipient_membership_id=second_membership.id,
+            notification_type="TICKET_ASSIGNED",
+            title="Second organisation notification",
+            message="This notification belongs to another organisation.",
+        )
+        db.add(second_notification)
+        db.commit()
+
+    response = client.get(
+        f"/api/v1/organisations/{context['organisation_id']}/notifications"
+    )
+
+    assert response.status_code == 200
+
+    notifications = response.json()
+
+    assert len(notifications) == 1
+    assert notifications[0]["title"] == "First organisation notification"
+    assert notifications[0]["organisation_id"] == context["organisation_id"]
+
+
+def test_send_to_member_delivers_to_all_active_connections():
+    connection_manager = ConnectionManager()
+    membership_id = uuid.uuid4()
+
+    first_websocket = AsyncMock()
+    second_websocket = AsyncMock()
+
+    connection_manager.connect(membership_id, first_websocket)
+    connection_manager.connect(membership_id, second_websocket)
+
+    message = {
+        "type": "NEW_NOTIFICATION",
+        "title": "Ticket updated",
+        "message": "Your ticket has been updated.",
+    }
+
+    asyncio.run(connection_manager.send_to_member(membership_id, message))
+
+    first_websocket.send_json.assert_awaited_once_with(message)
+    second_websocket.send_json.assert_awaited_once_with(message)
+
+
+def test_send_to_member_removes_connection_after_os_error():
+    connection_manager = ConnectionManager()
+    membership_id = uuid.uuid4()
+
+    websocket = AsyncMock()
+    websocket.send_json.side_effect = OSError("Socket unavailable")
 
     connection_manager.connect(membership_id, websocket)
 

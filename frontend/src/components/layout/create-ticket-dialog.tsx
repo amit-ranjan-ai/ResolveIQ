@@ -6,6 +6,9 @@ import {
   Sparkles,
   Ticket,
   X,
+  Zap,
+  ShieldCheck,
+  BrainCircuit,
 } from "lucide-react";
 
 import {
@@ -30,9 +33,9 @@ interface CreateTicketDialogProps {
 }
 
 function getConfidenceColor(confidence: number) {
-  if (confidence >= 70) return "text-emerald-600";
-  if (confidence >= 40) return "text-amber-600";
-  return "text-muted-foreground";
+  if (confidence >= 70) return "text-emerald-600 dark:text-emerald-400";
+  if (confidence >= 40) return "text-amber-600 dark:text-amber-400";
+  return "text-slate-500 dark:text-slate-400";
 }
 
 function ConfidenceLabel({ confidence }: { confidence: number }) {
@@ -40,6 +43,49 @@ function ConfidenceLabel({ confidence }: { confidence: number }) {
     <span className={`text-xs font-semibold ${getConfidenceColor(confidence)}`}>
       {confidence}% confidence
     </span>
+  );
+}
+
+function ResultCard({
+  label,
+  value,
+  confidence,
+  explanation,
+  icon,
+}: {
+  label: string;
+  value: string;
+  confidence?: number;
+  explanation: string;
+  icon?: React.ReactNode;
+}) {
+  return (
+    <div className="group rounded-xl border border-white/60 bg-white/45 p-3 shadow-sm backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 hover:border-blue-200/70 hover:bg-white/65 hover:shadow-md dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.07]">
+      <div className="flex items-center gap-2">
+        {icon && (
+          <div className="flex size-7 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
+            {icon}
+          </div>
+        )}
+        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          {label}
+        </p>
+      </div>
+
+      <p className="mt-2 text-sm font-bold text-slate-800 dark:text-slate-100">
+        {value}
+      </p>
+
+      {confidence !== undefined && (
+        <div className="mt-1">
+          <ConfidenceLabel confidence={confidence} />
+        </div>
+      )}
+
+      <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+        {explanation}
+      </p>
+    </div>
   );
 }
 
@@ -159,7 +205,7 @@ export function CreateTicketDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-md sm:p-5"
       onMouseDown={(event) => {
         if (
           event.target === event.currentTarget &&
@@ -174,19 +220,29 @@ export function CreateTicketDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-ticket-title"
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border bg-background shadow-xl"
+        className="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/60 bg-white/75 shadow-2xl shadow-slate-950/20 backdrop-blur-2xl dark:border-white/10 dark:bg-slate-950/85"
       >
-        <div className="flex items-center justify-between border-b p-5">
+        {/* Decorative glass gradients */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-40 overflow-hidden">
+          <div className="absolute -left-16 -top-24 size-64 rounded-full bg-blue-400/15 blur-3xl" />
+          <div className="absolute -right-16 -top-20 size-64 rounded-full bg-violet-400/15 blur-3xl" />
+        </div>
+
+        {/* Dialog header */}
+        <div className="relative flex items-center justify-between border-b border-white/60 px-5 py-5 dark:border-white/10 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <div className="ambient-glow flex size-11 items-center justify-center rounded-xl border border-blue-200/40 bg-gradient-to-br from-blue-500/15 via-indigo-500/10 to-violet-500/15 text-blue-600 shadow-sm dark:border-blue-400/20 dark:text-blue-400">
               <Ticket className="size-5" />
             </div>
 
             <div>
-              <h2 id="create-ticket-title" className="font-semibold">
+              <h2
+                id="create-ticket-title"
+                className="text-base font-bold tracking-tight text-slate-900 dark:text-white sm:text-lg"
+              >
                 Create New Ticket
               </h2>
-              <p className="text-xs text-muted-foreground">
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 Submit a new internal IT support request.
               </p>
             </div>
@@ -197,16 +253,21 @@ export function CreateTicketDialog({
             onClick={onClose}
             disabled={isCreating || isClassifying}
             aria-label="Close dialog"
-            className="rounded-lg p-2 text-muted-foreground hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex size-9 items-center justify-center rounded-xl border border-white/60 bg-white/50 text-slate-500 shadow-sm transition-all hover:bg-white/90 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
           >
-            <X className="size-5" />
+            <X className="size-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5 p-5">
+        <form onSubmit={handleSubmit} className="relative space-y-5 p-5 sm:p-6">
+          {/* Subject */}
           <div className="space-y-2">
-            <label htmlFor="ticket-subject" className="text-sm font-medium">
+            <label
+              htmlFor="ticket-subject"
+              className="text-xs font-semibold text-slate-700 dark:text-slate-200"
+            >
               Ticket Subject
+              <span className="ml-1 text-red-500">*</span>
             </label>
 
             <input
@@ -221,13 +282,18 @@ export function CreateTicketDialog({
                 resetClassification();
               }}
               placeholder="Briefly describe your issue"
-              className="h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50"
+              className="h-11 w-full rounded-xl border border-white/70 bg-white/55 px-3.5 text-sm text-slate-800 shadow-sm outline-none backdrop-blur-xl transition-all placeholder:text-slate-400 hover:border-blue-200/70 focus:border-blue-400/70 focus:ring-4 focus:ring-blue-500/10 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:placeholder:text-slate-500 dark:focus:border-blue-400/50"
             />
           </div>
 
+          {/* Description */}
           <div className="space-y-2">
-            <label htmlFor="ticket-description" className="text-sm font-medium">
+            <label
+              htmlFor="ticket-description"
+              className="text-xs font-semibold text-slate-700 dark:text-slate-200"
+            >
               Description
+              <span className="ml-1 text-red-500">*</span>
             </label>
 
             <textarea
@@ -242,22 +308,31 @@ export function CreateTicketDialog({
                 resetClassification();
               }}
               placeholder="Provide details about the issue..."
-              className="w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50"
+              className="w-full resize-y rounded-xl border border-white/70 bg-white/55 px-3.5 py-3 text-sm leading-relaxed text-slate-800 shadow-sm outline-none backdrop-blur-xl transition-all placeholder:text-slate-400 hover:border-blue-200/70 focus:border-blue-400/70 focus:ring-4 focus:ring-blue-500/10 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:placeholder:text-slate-500 dark:focus:border-blue-400/50"
             />
           </div>
 
-          <div className="rounded-xl border bg-muted/20 p-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          {/* AI Classification */}
+          <section className="relative overflow-hidden rounded-2xl border border-blue-200/40 bg-gradient-to-br from-blue-50/80 via-white/60 to-violet-50/70 p-4 shadow-sm backdrop-blur-xl dark:border-blue-400/15 dark:from-blue-500/[0.09] dark:via-indigo-500/[0.05] dark:to-violet-500/[0.09] sm:p-5">
+            <div className="pointer-events-none absolute -right-12 -top-12 size-40 rounded-full bg-blue-400/10 blur-3xl" />
+
+            <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <Sparkles className="size-5" />
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-blue-200/40 bg-white/70 text-blue-600 shadow-sm dark:border-blue-400/20 dark:bg-blue-500/10 dark:text-blue-400">
+                  <BrainCircuit className="size-5" />
                 </div>
 
                 <div>
-                  <h3 className="text-sm font-semibold">
-                    AI Ticket Classification
-                  </h3>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      AI Ticket Classification
+                    </h3>
+                    <span className="rounded-full border border-blue-200/50 bg-blue-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-blue-600 dark:border-blue-400/20 dark:text-blue-400">
+                      AI powered
+                    </span>
+                  </div>
+
+                  <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                     Analyze the issue and get category, impact, urgency,
                     priority and team recommendations.
                   </p>
@@ -274,7 +349,7 @@ export function CreateTicketDialog({
                   description.trim().length < 5 ||
                   !organisationId
                 }
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-blue-400/30 bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-md shadow-blue-500/15 transition-all duration-300 hover:-translate-y-0.5 hover:from-blue-500 hover:to-indigo-500 hover:shadow-lg hover:shadow-blue-500/20 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
               >
                 {isClassifying ? (
                   <Loader2 className="size-4 animate-spin" />
@@ -288,7 +363,7 @@ export function CreateTicketDialog({
             {classificationError && (
               <div
                 role="alert"
-                className="mt-4 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive"
+                className="relative mt-4 flex items-start gap-2 rounded-xl border border-red-200/60 bg-red-50/70 p-3 text-xs text-red-700 backdrop-blur-lg dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-400"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 {classificationError}
@@ -296,88 +371,73 @@ export function CreateTicketDialog({
             )}
 
             {classification && (
-              <div className="mt-4 space-y-4 border-t pt-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="relative mt-5 space-y-4 border-t border-blue-200/40 pt-5 dark:border-white/10">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h4 className="text-sm font-semibold">
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                       Classification Results
                     </h4>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       Overall heuristic confidence:{" "}
-                      {classification.overall_confidence}%
+                      <span className="font-semibold text-blue-600 dark:text-blue-400">
+                        {classification.overall_confidence}%
+                      </span>
                     </p>
                   </div>
 
-                  <span className="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/60 bg-amber-50/80 px-3 py-1.5 text-[10px] font-semibold text-amber-700 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-400">
+                    <ShieldCheck className="size-3.5" />
                     Human review required
                   </span>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-lg border bg-background p-3">
-                    <p className="text-xs text-muted-foreground">Category</p>
-                    <p className="mt-1 text-sm font-semibold">
-                      {classification.category.category_name ?? "No suggestion"}
-                    </p>
-                    <ConfidenceLabel
-                      confidence={classification.category.confidence}
-                    />
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      {classification.category.explanation}
-                    </p>
-                  </div>
+                  <ResultCard
+                    label="Category"
+                    value={
+                      classification.category.category_name ?? "No suggestion"
+                    }
+                    confidence={classification.category.confidence}
+                    explanation={classification.category.explanation}
+                    icon={<Ticket className="size-3.5" />}
+                  />
 
-                  <div className="rounded-lg border bg-background p-3">
-                    <p className="text-xs text-muted-foreground">Priority</p>
-                    <p className="mt-1 text-sm font-semibold">
-                      {priority ?? "Unavailable"}
-                    </p>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Calculated from suggested impact and urgency.
-                    </p>
-                  </div>
+                  <ResultCard
+                    label="Priority"
+                    value={priority ?? "Unavailable"}
+                    explanation="Calculated from suggested impact and urgency."
+                    icon={<Zap className="size-3.5" />}
+                  />
 
-                  <div className="rounded-lg border bg-background p-3">
-                    <p className="text-xs text-muted-foreground">Impact</p>
-                    <p className="mt-1 text-sm font-semibold">
-                      {classification.impact.value ?? "No suggestion"}
-                    </p>
-                    <ConfidenceLabel
-                      confidence={classification.impact.confidence}
-                    />
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      {classification.impact.explanation}
-                    </p>
-                  </div>
+                  <ResultCard
+                    label="Impact"
+                    value={classification.impact.value ?? "No suggestion"}
+                    confidence={classification.impact.confidence}
+                    explanation={classification.impact.explanation}
+                  />
 
-                  <div className="rounded-lg border bg-background p-3">
-                    <p className="text-xs text-muted-foreground">Urgency</p>
-                    <p className="mt-1 text-sm font-semibold">
-                      {classification.urgency.value ?? "No suggestion"}
-                    </p>
-                    <ConfidenceLabel
-                      confidence={classification.urgency.confidence}
-                    />
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      {classification.urgency.explanation}
-                    </p>
-                  </div>
+                  <ResultCard
+                    label="Urgency"
+                    value={classification.urgency.value ?? "No suggestion"}
+                    confidence={classification.urgency.confidence}
+                    explanation={classification.urgency.explanation}
+                  />
 
-                  <div className="rounded-lg border bg-background p-3 sm:col-span-2">
-                    <p className="text-xs text-muted-foreground">
+                  <div className="rounded-xl border border-white/60 bg-white/45 p-3 shadow-sm backdrop-blur-xl transition-all hover:border-blue-200/70 dark:border-white/10 dark:bg-white/[0.04] sm:col-span-2">
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                       Recommended Team
                     </p>
-                    <p className="mt-1 text-sm font-semibold">
+                    <p className="mt-2 text-sm font-bold text-slate-800 dark:text-slate-100">
                       {classification.team.team_name ??
                         "No team recommendation"}
                     </p>
                     <ConfidenceLabel
                       confidence={classification.team.confidence}
                     />
-                    <p className="mt-2 text-xs text-muted-foreground">
+                    <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                       {classification.team.explanation}
                     </p>
-                    <p className="mt-2 text-xs text-muted-foreground">
+                    <p className="mt-2 text-[11px] text-slate-400 dark:text-slate-500">
                       This is a recommendation only. No team will be assigned
                       automatically.
                     </p>
@@ -395,25 +455,29 @@ export function CreateTicketDialog({
                   type="button"
                   onClick={handleApplySuggestions}
                   disabled={isCreating || !classification}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/10 disabled:opacity-50"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-blue-300/50 bg-blue-500/10 px-4 py-3 text-xs font-semibold text-blue-700 shadow-sm transition-all hover:bg-blue-500/15 hover:shadow-md disabled:opacity-50 dark:border-blue-400/20 dark:text-blue-400"
                 >
                   <CheckCircle2 className="size-4" />
                   Apply AI Suggestions
                 </button>
 
                 {suggestionsApplied && (
-                  <p className="flex items-center gap-2 text-xs font-medium text-emerald-600">
+                  <p className="flex items-center gap-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                     <CheckCircle2 className="size-4" />
                     Suggestions applied. You can still edit the values below.
                   </p>
                 )}
               </div>
             )}
-          </div>
+          </section>
 
+          {/* Impact and urgency */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <label htmlFor="ticket-impact" className="text-sm font-medium">
+              <label
+                htmlFor="ticket-impact"
+                className="text-xs font-semibold text-slate-700 dark:text-slate-200"
+              >
                 Impact
               </label>
 
@@ -425,7 +489,7 @@ export function CreateTicketDialog({
                   setImpact(event.target.value as "LOW" | "MEDIUM" | "HIGH");
                   setSuggestionsApplied(false);
                 }}
-                className="h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50"
+                className="h-11 w-full rounded-xl border border-white/70 bg-white/55 px-3 text-sm text-slate-800 shadow-sm outline-none backdrop-blur-xl transition-all hover:border-blue-200/70 focus:border-blue-400/70 focus:ring-4 focus:ring-blue-500/10 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
               >
                 <option value="LOW">Low</option>
                 <option value="MEDIUM">Medium</option>
@@ -434,7 +498,10 @@ export function CreateTicketDialog({
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="ticket-urgency" className="text-sm font-medium">
+              <label
+                htmlFor="ticket-urgency"
+                className="text-xs font-semibold text-slate-700 dark:text-slate-200"
+              >
                 Urgency
               </label>
 
@@ -446,7 +513,7 @@ export function CreateTicketDialog({
                   setUrgency(event.target.value as "LOW" | "MEDIUM" | "HIGH");
                   setSuggestionsApplied(false);
                 }}
-                className="h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50"
+                className="h-11 w-full rounded-xl border border-white/70 bg-white/55 px-3 text-sm text-slate-800 shadow-sm outline-none backdrop-blur-xl transition-all hover:border-blue-200/70 focus:border-blue-400/70 focus:ring-4 focus:ring-blue-500/10 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
               >
                 <option value="LOW">Low</option>
                 <option value="MEDIUM">Medium</option>
@@ -456,22 +523,26 @@ export function CreateTicketDialog({
           </div>
 
           {categoryId && (
-            <p className="text-xs text-emerald-600">
+            <p className="flex items-center gap-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+              <CheckCircle2 className="size-4" />
               AI category suggestion will be included when creating this ticket.
             </p>
           )}
 
-          <p className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
-            Ticket priority is calculated automatically by the backend based on
-            the final impact and urgency values you select.
-          </p>
+          <div className="rounded-xl border border-white/60 bg-white/35 p-3.5 backdrop-blur-lg dark:border-white/10 dark:bg-white/[0.03]">
+            <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              Ticket priority is calculated automatically by the backend based
+              on the final impact and urgency values you select.
+            </p>
+          </div>
 
-          <div className="flex flex-col-reverse justify-end gap-3 border-t pt-5 sm:flex-row">
+          {/* Footer */}
+          <div className="flex flex-col-reverse justify-end gap-3 border-t border-white/60 pt-5 dark:border-white/10 sm:flex-row">
             <button
               type="button"
               onClick={onClose}
               disabled={isCreating || isClassifying}
-              className="rounded-lg border px-4 py-2 text-sm font-medium transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-xl border border-white/70 bg-white/45 px-5 py-2.5 text-xs font-semibold text-slate-600 shadow-sm backdrop-blur-lg transition-all hover:bg-white/80 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
             >
               Cancel
             </button>
@@ -479,7 +550,7 @@ export function CreateTicketDialog({
             <button
               type="submit"
               disabled={isCreating || isClassifying}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-blue-500/15 transition-all duration-300 hover:-translate-y-0.5 hover:from-blue-500 hover:to-indigo-500 hover:shadow-lg hover:shadow-blue-500/20 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
             >
               {isCreating && <Loader2 className="size-4 animate-spin" />}
               {isCreating ? "Creating..." : "Create Ticket"}

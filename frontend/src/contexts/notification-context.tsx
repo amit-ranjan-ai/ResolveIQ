@@ -1,14 +1,14 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 
-import { useAuth } from "@/contexts/auth-context";
-import { useOrganisation } from "@/contexts/organisation-context";
+import { useAuth } from "@/contexts/use-auth";
+import { useOrganisation } from "@/contexts/use-organisation";
+import { NotificationContext } from "@/contexts/notification-context-value";
 
 import {
   connectNotificationWebSocket,
@@ -22,143 +22,233 @@ import {
   markAllNotificationsAsRead,
 } from "@/services/notifications";
 
-interface NotificationContextType {
+interface NotificationState {
+  organisationId: string | null;
   notifications: LiveNotification[];
   unreadCount: number;
   isConnected: boolean;
-  isLoading: boolean;
-  refreshNotifications: () => Promise<void>;
-  markAsRead: (notificationId: string) => Promise<void>;
-  markAllAsRead: () => Promise<void>;
 }
 
-const NotificationContext = createContext<NotificationContextType | undefined>(
-  undefined,
-);
+const initialNotificationState: NotificationState = {
+  organisationId: null,
+  notifications: [],
+  unreadCount: 0,
+  isConnected: false,
+};
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const { user, isLoading: isAuthLoading } = useAuth();
   const { selectedOrganisationId } = useOrganisation();
 
-  const [notifications, setNotifications] = useState<LiveNotification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [isConnected, setIsConnected] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const hasUser = Boolean(user);
+
+  const [state, setState] = useState<NotificationState>(
+    initialNotificationState,
+  );
+  const [loadingOrganisationId, setLoadingOrganisationId] = useState<
+    string | null
+  >(null);
+
+  const activeOrganisationRef = useRef<string | null>(null);
+  const requestIdRef = useRef(0);
+
+  const currentOrganisationId =
+    !isAuthLoading && hasUser ? selectedOrganisationId || null : null;
+
+  // Never expose notification data belonging to another organisation.
+  const currentState =
+    state.organisationId === currentOrganisationId
+      ? state
+      : initialNotificationState;
+
+  const isLoading =
+    currentOrganisationId !== null &&
+    loadingOrganisationId === currentOrganisationId;
 
   const refreshNotifications = useCallback(async () => {
     if (!selectedOrganisationId) return;
 
-    setIsLoading(true);
+    const organisationId = selectedOrganisationId;
+    const requestId = ++requestIdRef.current;
+
+    if (activeOrganisationRef.current !== organisationId) return;
+
+    setLoadingOrganisationId(organisationId);
 
     try {
       const [notificationData, unreadCountData] = await Promise.all([
-        getNotifications(selectedOrganisationId),
-        getUnreadNotificationCount(selectedOrganisationId),
+        getNotifications(organisationId),
+        getUnreadNotificationCount(organisationId),
       ]);
 
-      setNotifications(notificationData);
-      setUnreadCount(unreadCountData);
+      if (
+        requestId !== requestIdRef.current ||
+        activeOrganisationRef.current !== organisationId
+      ) {
+        return;
+      }
+
+      setState({
+        organisationId,
+        notifications: notificationData,
+        unreadCount: unreadCountData,
+        isConnected:
+          state.organisationId === organisationId && state.isConnected,
+      });
     } catch (error) {
-      console.error("Failed to load notifications:", error);
+      if (
+        requestId === requestIdRef.current &&
+        activeOrganisationRef.current === organisationId
+      ) {
+        console.error("Failed to load notifications:", error);
+      }
     } finally {
-      setIsLoading(false);
+      if (
+        requestId === requestIdRef.current &&
+        activeOrganisationRef.current === organisationId
+      ) {
+        setLoadingOrganisationId(null);
+      }
     }
-  }, [selectedOrganisationId]);
+  }, [selectedOrganisationId, state.organisationId, state.isConnected]);
 
   const markAsRead = useCallback(
     async (notificationId: string) => {
       if (!selectedOrganisationId) return;
 
-      try {
-        const updatedNotification = await markNotificationAsRead(
-          selectedOrganisationId,
-          notificationId,
+      const organisationId = selectedOrganisationId;
+
+      const updatedNotification = await markNotificationAsRead(
+        organisationId,
+        notificationId,
+      );
+
+      if (activeOrganisationRef.current !== organisationId) return;
+
+      setState((current) => {
+        if (current.organisationId !== organisationId) return current;
+
+        const existingNotification = current.notifications.find(
+          (notification) => notification.id === notificationId,
         );
 
-        setNotifications((current) =>
-          current.map((notification) =>
+        if (!existingNotification) return current;
+
+        return {
+          ...current,
+          notifications: current.notifications.map((notification) =>
             notification.id === notificationId
               ? updatedNotification
               : notification,
           ),
-        );
-
-        if (
-          !notifications.find((item) => item.id === notificationId)?.is_read
-        ) {
-          setUnreadCount((count) => Math.max(0, count - 1));
-        }
-      } catch (error) {
-        console.error("Failed to mark notification as read:", error);
-        throw error;
-      }
+          unreadCount: existingNotification.is_read
+            ? current.unreadCount
+            : Math.max(0, current.unreadCount - 1),
+        };
+      });
     },
-    [selectedOrganisationId, notifications],
+    [selectedOrganisationId],
   );
 
   const markAllAsRead = useCallback(async () => {
     if (!selectedOrganisationId) return;
 
-    try {
-      await markAllNotificationsAsRead(selectedOrganisationId);
+    const organisationId = selectedOrganisationId;
 
-      const readAt = new Date().toISOString();
+    await markAllNotificationsAsRead(organisationId);
 
-      setNotifications((current) =>
-        current.map((notification) => ({
-          ...notification,
-          is_read: true,
-          read_at: notification.read_at ?? readAt,
-        })),
-      );
+    if (activeOrganisationRef.current !== organisationId) return;
 
-      setUnreadCount(0);
-    } catch (error) {
-      console.error("Failed to mark all notifications as read:", error);
-      throw error;
-    }
+    const readAt = new Date().toISOString();
+
+    setState((current) =>
+      current.organisationId === organisationId
+        ? {
+            ...current,
+            notifications: current.notifications.map((notification) => ({
+              ...notification,
+              is_read: true,
+              read_at: notification.read_at ?? readAt,
+            })),
+            unreadCount: 0,
+          }
+        : current,
+    );
   }, [selectedOrganisationId]);
 
   const addNotification = useCallback((notification: LiveNotification) => {
-    setNotifications((current) => {
-      if (current.some((item) => item.id === notification.id)) {
+    const organisationId = activeOrganisationRef.current;
+
+    if (!organisationId || notification.organisation_id !== organisationId) {
+      return;
+    }
+
+    setState((current) => {
+      if (current.organisationId !== organisationId) return current;
+
+      if (current.notifications.some((item) => item.id === notification.id)) {
         return current;
       }
 
-      return [notification, ...current].slice(0, 100);
+      return {
+        ...current,
+        notifications: [notification, ...current.notifications].slice(0, 100),
+        unreadCount: notification.is_read
+          ? current.unreadCount
+          : current.unreadCount + 1,
+      };
     });
-
-    if (!notification.is_read) {
-      setUnreadCount((count) => count + 1);
-    }
   }, []);
 
   useEffect(() => {
     if (isAuthLoading) return;
 
-    if (!user || !selectedOrganisationId) {
-      setNotifications([]);
-      setUnreadCount(0);
-      setIsConnected(false);
-      setIsLoading(false);
-      return;
-    }
+    const organisationId = hasUser ? selectedOrganisationId || null : null;
 
-    void refreshNotifications();
+    activeOrganisationRef.current = organisationId;
+    requestIdRef.current += 1;
+
+    if (!organisationId) return;
 
     const disconnect = connectNotificationWebSocket({
-      organisationId: selectedOrganisationId,
+      organisationId,
       onNotification: addNotification,
-      onConnected: () => setIsConnected(true),
-      onDisconnected: () => setIsConnected(false),
+      onConnected: () => {
+        if (activeOrganisationRef.current === organisationId) {
+          setState((current) => ({
+            ...current,
+            organisationId,
+            isConnected: true,
+          }));
+        }
+      },
+      onDisconnected: () => {
+        if (activeOrganisationRef.current === organisationId) {
+          setState((current) =>
+            current.organisationId === organisationId
+              ? { ...current, isConnected: false }
+              : current,
+          );
+        }
+      },
+    });
+
+    // Start the initial data request after the effect has completed.
+    void Promise.resolve().then(() => {
+      if (activeOrganisationRef.current === organisationId) {
+        void refreshNotifications();
+      }
     });
 
     return () => {
       disconnect();
-      setIsConnected(false);
+
+      if (activeOrganisationRef.current === organisationId) {
+        activeOrganisationRef.current = null;
+      }
     };
   }, [
-    user?.id,
+    hasUser,
     isAuthLoading,
     selectedOrganisationId,
     refreshNotifications,
@@ -168,9 +258,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   return (
     <NotificationContext.Provider
       value={{
-        notifications,
-        unreadCount,
-        isConnected,
+        notifications: currentState.notifications,
+        unreadCount: currentState.unreadCount,
+        isConnected: currentState.isConnected,
         isLoading,
         refreshNotifications,
         markAsRead,
@@ -180,16 +270,4 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       {children}
     </NotificationContext.Provider>
   );
-}
-
-export function useNotifications() {
-  const context = useContext(NotificationContext);
-
-  if (!context) {
-    throw new Error(
-      "useNotifications must be used inside NotificationProvider",
-    );
-  }
-
-  return context;
 }

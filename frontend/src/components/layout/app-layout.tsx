@@ -26,20 +26,30 @@ export function AppLayout({ children }: AppLayoutProps) {
   const currentPage = currentSegment[currentSegment.length - 1];
 
   return (
-    <div className="flex min-h-screen bg-[#f5f7fb] text-slate-800">
+    <div className="relative flex min-h-screen overflow-hidden bg-background text-foreground">
+      {/* Ambient background layers */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 overflow-hidden"
+      >
+        <div className="absolute -left-40 -top-40 h-[32rem] w-[32rem] rounded-full bg-blue-400/10 blur-[120px]" />
+        <div className="absolute -right-40 top-20 h-[28rem] w-[28rem] rounded-full bg-violet-400/10 blur-[120px]" />
+        <div className="absolute bottom-[-12rem] left-[35%] h-[30rem] w-[30rem] rounded-full bg-cyan-400/10 blur-[130px]" />
+      </div>
+
       <AppSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         <AppHeader onMenuClick={() => setSidebarOpen(true)} />
 
         <main className="min-w-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <nav
             aria-label="Breadcrumb"
-            className="mb-5 flex items-center gap-2 text-sm"
+            className="glass mb-6 inline-flex max-w-full items-center gap-2 overflow-hidden rounded-2xl px-4 py-2.5 text-sm"
           >
             <Link
               to="/"
-              className="flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
+              className="flex shrink-0 items-center gap-2 text-muted-foreground transition-colors duration-200 hover:text-primary"
             >
               <Home className="size-4" />
               <span>Home</span>
@@ -47,16 +57,16 @@ export function AppLayout({ children }: AppLayoutProps) {
 
             {currentPage && (
               <>
-                <ChevronRight className="size-4 text-muted-foreground" />
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
 
-                <span className="font-medium text-foreground">
+                <span className="truncate font-medium text-foreground">
                   {breadcrumbNames[currentPage] ?? currentPage}
                 </span>
               </>
             )}
           </nav>
 
-          {children}
+          <div className="animate-in fade-in duration-500">{children}</div>
         </main>
       </div>
     </div>

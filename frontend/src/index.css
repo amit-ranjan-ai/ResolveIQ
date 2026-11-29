@@ -5,6 +5,10 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* =========================================
+   RESOLVEIQ — LIQUID GLASS DESIGN SYSTEM
+   ========================================= */
+
 :root {
   font-family: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   font-synthesis: none;
@@ -12,17 +16,19 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  /* Main surfaces */
-  --background: oklch(0.975 0.008 250);
+  color-scheme: light;
+
+  /* Core surfaces */
+  --background: oklch(0.975 0.012 245);
   --foreground: oklch(0.23 0.035 255);
 
-  --card: oklch(1 0 0);
+  --card: oklch(1 0.008 245 / 78%);
   --card-foreground: oklch(0.23 0.035 255);
 
-  --popover: oklch(1 0 0);
+  --popover: oklch(0.99 0.008 245 / 94%);
   --popover-foreground: oklch(0.23 0.035 255);
 
-  /* Brand blue */
+  /* Brand */
   --primary: oklch(0.55 0.19 255);
   --primary-foreground: oklch(0.99 0 0);
 
@@ -36,8 +42,8 @@
   --accent-foreground: oklch(0.38 0.12 255);
 
   --destructive: oklch(0.58 0.22 27);
-  --border: oklch(0.91 0.015 250);
-  --input: oklch(0.91 0.015 250);
+  --border: oklch(0.91 0.035 250 / 75%);
+  --input: oklch(0.91 0.025 250);
   --ring: oklch(0.65 0.16 255);
 
   /* Charts */
@@ -47,17 +53,30 @@
   --chart-4: oklch(0.63 0.19 305);
   --chart-5: oklch(0.68 0.19 25);
 
-  --radius: 0.75rem;
+  --radius: 0.9rem;
 
   /* Sidebar */
-  --sidebar: oklch(0.99 0.004 250);
+  --sidebar: oklch(0.99 0.008 245 / 76%);
   --sidebar-foreground: oklch(0.3 0.035 255);
   --sidebar-primary: oklch(0.55 0.19 255);
   --sidebar-primary-foreground: oklch(0.99 0 0);
   --sidebar-accent: oklch(0.94 0.035 250);
   --sidebar-accent-foreground: oklch(0.38 0.12 255);
-  --sidebar-border: oklch(0.92 0.015 250);
+  --sidebar-border: oklch(0.92 0.025 250 / 75%);
   --sidebar-ring: oklch(0.65 0.16 255);
+
+  /* Liquid Glass surfaces */
+  --glass-bg: oklch(1 0.008 245 / 58%);
+  --glass-bg-strong: oklch(1 0.008 245 / 76%);
+  --glass-border: oklch(1 0 0 / 75%);
+  --glass-highlight: oklch(1 0 0 / 85%);
+  --glass-shadow:
+    0 8px 32px oklch(0.35 0.08 255 / 8%), 0 2px 8px oklch(0.35 0.08 255 / 4%);
+
+  /* Ambient shader colors */
+  --ambient-blue: oklch(0.72 0.16 255 / 28%);
+  --ambient-cyan: oklch(0.82 0.12 195 / 24%);
+  --ambient-violet: oklch(0.75 0.14 305 / 18%);
 }
 
 * {
@@ -72,15 +91,141 @@ body,
   margin: 0;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   min-height: 100vh;
-  background: var(--background);
+  background:
+    radial-gradient(ellipse at 8% 8%, var(--ambient-blue), transparent 42%),
+    radial-gradient(ellipse at 92% 12%, var(--ambient-violet), transparent 38%),
+    radial-gradient(ellipse at 55% 100%, var(--ambient-cyan), transparent 45%),
+    var(--background);
+  background-attachment: fixed;
 }
 
 ::selection {
   color: white;
   background: oklch(0.55 0.19 255);
 }
+
+/* =========================================
+   GLASS UTILITY CLASSES
+   ========================================= */
+
+@layer utilities {
+  .glass {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(22px) saturate(165%);
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
+  }
+
+  .glass-strong {
+    background: var(--glass-bg-strong);
+    border: 1px solid var(--glass-highlight);
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(30px) saturate(180%);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+  }
+
+  .glass-border {
+    border: 1px solid var(--glass-border);
+    box-shadow:
+      inset 0 1px 0 var(--glass-highlight),
+      0 1px 3px oklch(0.35 0.08 255 / 5%);
+  }
+
+  .glass-hover {
+    transition:
+      transform 220ms ease,
+      box-shadow 220ms ease,
+      background 220ms ease;
+  }
+
+  .glass-hover:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 14px 38px oklch(0.35 0.08 255 / 12%),
+      inset 0 1px 0 var(--glass-highlight);
+  }
+
+  .text-gradient {
+    background: linear-gradient(
+      110deg,
+      oklch(0.53 0.2 255),
+      oklch(0.62 0.17 220),
+      oklch(0.61 0.19 290)
+    );
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+  }
+
+  .ambient-glow {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .ambient-glow::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border-radius: inherit;
+    background: linear-gradient(
+      135deg,
+      var(--ambient-blue),
+      transparent 45%,
+      var(--ambient-violet)
+    );
+    filter: blur(24px);
+    opacity: 0.65;
+    pointer-events: none;
+  }
+}
+
+/* =========================================
+   MOTION
+   ========================================= */
+
+@keyframes glass-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+
+  50% {
+    transform: translate3d(0, -8px, 0);
+  }
+}
+
+@keyframes ambient-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .glass-float {
+    animation: glass-float 7s ease-in-out infinite;
+  }
+
+  .ambient-pulse {
+    animation: ambient-pulse 6s ease-in-out infinite;
+  }
+}
+
+/* =========================================
+   TAILWIND THEME MAPPING
+   ========================================= */
 
 @theme inline {
   --font-heading: var(--font-sans);
@@ -129,14 +274,20 @@ body {
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* =========================================
+   DARK MODE
+   ========================================= */
+
 .dark {
+  color-scheme: dark;
+
   --background: oklch(0.16 0.025 255);
   --foreground: oklch(0.96 0.01 250);
 
-  --card: oklch(0.2 0.025 255);
+  --card: oklch(0.22 0.035 255 / 72%);
   --card-foreground: oklch(0.96 0.01 250);
 
-  --popover: oklch(0.2 0.025 255);
+  --popover: oklch(0.2 0.03 255 / 94%);
   --popover-foreground: oklch(0.96 0.01 250);
 
   --primary: oklch(0.68 0.16 255);
@@ -152,8 +303,8 @@ body {
   --accent-foreground: oklch(0.9 0.04 250);
 
   --destructive: oklch(0.65 0.2 25);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 14%);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
   --ring: oklch(0.6 0.14 255);
 
   --chart-1: oklch(0.68 0.16 255);
@@ -162,15 +313,32 @@ body {
   --chart-4: oklch(0.7 0.18 305);
   --chart-5: oklch(0.68 0.19 25);
 
-  --sidebar: oklch(0.19 0.025 255);
+  --sidebar: oklch(0.19 0.035 255 / 78%);
   --sidebar-foreground: oklch(0.94 0.01 250);
   --sidebar-primary: oklch(0.68 0.16 255);
   --sidebar-primary-foreground: oklch(0.16 0.025 255);
   --sidebar-accent: oklch(0.27 0.045 255);
   --sidebar-accent-foreground: oklch(0.9 0.04 250);
-  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-border: oklch(1 0 0 / 12%);
   --sidebar-ring: oklch(0.6 0.14 255);
+
+  /* Dark glass surfaces */
+  --glass-bg: oklch(0.23 0.035 255 / 58%);
+  --glass-bg-strong: oklch(0.24 0.035 255 / 78%);
+  --glass-border: oklch(1 0 0 / 12%);
+  --glass-highlight: oklch(1 0 0 / 16%);
+  --glass-shadow: 0 8px 32px oklch(0 0 0 / 22%), 0 2px 8px oklch(0 0 0 / 12%);
+
+  --ambient-blue: oklch(0.48 0.19 255 / 20%);
+  --ambient-cyan: oklch(0.55 0.13 195 / 15%);
+  --ambient-violet: oklch(0.48 0.16 305 / 16%);
+
+  background-color: var(--background);
 }
+
+/* =========================================
+   BASE STYLES
+   ========================================= */
 
 @layer base {
   * {
@@ -188,5 +356,128 @@ body {
   button,
   a {
     -webkit-tap-highlight-color: transparent;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  ::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: oklch(0.65 0.06 255 / 35%);
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: oklch(0.55 0.12 255 / 55%);
+    background-clip: padding-box;
+  }
+}
+
+/* =========================================
+   ACCESSIBILITY
+   ========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@supports not (backdrop-filter: blur(10px)) {
+  .glass,
+  .glass-strong {
+    background: var(--card);
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(30px, -25px, 0) scale(1.08);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[float_12s_ease-in-out_infinite\],
+  .animate-\[float_14s_ease-in-out_infinite\],
+  .animate-\[float_15s_ease-in-out_infinite\],
+  .animate-\[float_16s_ease-in-out_infinite_reverse\] {
+    animation: none !important;
+  }
+}
+/* ResolveIQ Tickets - Liquid Glass ambient background */
+
+.tickets-glass {
+  isolation: isolate;
+}
+
+.tickets-glass::before,
+.tickets-glass::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 9999px;
+  filter: blur(75px);
+  opacity: 0.22;
+  animation: tickets-float 14s ease-in-out infinite alternate;
+}
+
+.tickets-glass::before {
+  width: 300px;
+  height: 300px;
+  top: 80px;
+  right: -80px;
+  background: #60a5fa;
+}
+
+.tickets-glass::after {
+  width: 260px;
+  height: 260px;
+  left: -90px;
+  bottom: 100px;
+  background: #a78bfa;
+  animation-delay: -7s;
+}
+
+@keyframes tickets-float {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(35px, -25px, 0) scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tickets-glass::before,
+  .tickets-glass::after {
+    animation: none;
   }
 }

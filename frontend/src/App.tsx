@@ -1,18 +1,53 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import { AnimatePresence } from "motion/react";
 
 import { AppLayout } from "@/components/layout/app-layout";
 import { AppLoader } from "@/components/layout/app-loader";
-import { useAuth } from "@/contexts/auth-context";
-import { LoginPage } from "@/pages/login";
-import { Dashboard } from "@/pages/dashboard";
-import { Tickets } from "@/pages/tickets";
-import { KnowledgeBase } from "@/pages/knowledge-base";
-import { UsersPage } from "@/pages/users";
-import { Reports } from "@/pages/reports";
-import { SettingsPage } from "@/pages/settings";
+import { useAuth } from "@/contexts/use-auth";
+
+const LoginPage = lazy(() =>
+  import("@/pages/login").then((module) => ({
+    default: module.LoginPage,
+  })),
+);
+
+const Dashboard = lazy(() =>
+  import("@/pages/dashboard").then((module) => ({
+    default: module.Dashboard,
+  })),
+);
+
+const Tickets = lazy(() =>
+  import("@/pages/tickets").then((module) => ({
+    default: module.Tickets,
+  })),
+);
+
+const KnowledgeBase = lazy(() =>
+  import("@/pages/knowledge-base").then((module) => ({
+    default: module.KnowledgeBase,
+  })),
+);
+
+const UsersPage = lazy(() =>
+  import("@/pages/users").then((module) => ({
+    default: module.UsersPage,
+  })),
+);
+
+const Reports = lazy(() =>
+  import("@/pages/reports").then((module) => ({
+    default: module.Reports,
+  })),
+);
+
+const SettingsPage = lazy(() =>
+  import("@/pages/settings").then((module) => ({
+    default: module.SettingsPage,
+  })),
+);
 
 function App() {
   const { isLoading, isAuthenticated } = useAuth();
@@ -35,30 +70,38 @@ function App() {
   }
 
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
+    <Suspense
+      fallback={
+        <AnimatePresence>
+          <AppLoader key="route-loader" />
+        </AnimatePresence>
+      }
+    >
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
 
-      <Route
-        path="/*"
-        element={
-          isAuthenticated ? (
-            <AppLayout>
-              <Routes>
-                <Route path="/" element={<Dashboard />} />
-                <Route path="/tickets" element={<Tickets />} />
-                <Route path="/knowledge-base" element={<KnowledgeBase />} />
-                <Route path="/users" element={<UsersPage />} />
-                <Route path="/reports" element={<Reports />} />
-                <Route path="/settings" element={<SettingsPage />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </AppLayout>
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
-    </Routes>
+        <Route
+          path="/*"
+          element={
+            isAuthenticated ? (
+              <AppLayout>
+                <Routes>
+                  <Route path="/" element={<Dashboard />} />
+                  <Route path="/tickets" element={<Tickets />} />
+                  <Route path="/knowledge-base" element={<KnowledgeBase />} />
+                  <Route path="/users" element={<UsersPage />} />
+                  <Route path="/reports" element={<Reports />} />
+                  <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </AppLayout>
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          }
+        />
+      </Routes>
+    </Suspense>
   );
 }
 
