@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.authorization import check_membership_roles
+from app.models.organisation import Organisation
 from app.models.organisation_membership import OrganisationMembership
 from app.models.team_membership import TeamMembership
 from app.models.ticket import Ticket
@@ -24,6 +25,20 @@ def get_accessible_ticket(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Ticket not found.",
+        )
+
+    organisation = db.get(Organisation, ticket.organisation_id)
+
+    if organisation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Organisation not found.",
+        )
+
+    if organisation.status != "ACTIVE":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This organisation is not active.",
         )
 
     membership = check_membership_roles(

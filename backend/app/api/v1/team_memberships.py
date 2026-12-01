@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.authorization import require_team_roles
 from app.db.dependencies import get_db
 from app.models.organisation import Organisation
 from app.models.organisation_membership import OrganisationMembership
@@ -51,7 +52,10 @@ def get_active_organisation(
     if organisation.status != "ACTIVE":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Team memberships cannot be modified for an inactive or suspended organisation.",
+            detail=(
+                "Team memberships cannot be modified for "
+                "an inactive or suspended organisation."
+            ),
         )
 
     return organisation
@@ -63,6 +67,8 @@ def get_active_organisation(
     status_code=status.HTTP_201_CREATED,
     responses={
         400: {"description": "Team or organisation membership is inactive."},
+        401: {"description": "Authentication required."},
+        403: {"description": "Insufficient permissions."},
         404: {"description": "Team or organisation membership not found."},
         409: {"description": "Member already belongs to this team."},
     },
@@ -71,6 +77,10 @@ def add_team_member(
     team_id: UUID,
     member_data: TeamMembershipCreate,
     db: Annotated[Session, Depends(get_db)],
+    current_membership: Annotated[
+        OrganisationMembership,
+        Depends(require_team_roles("OWNER", "ADMIN")),
+    ],
 ):
     team = get_team_or_404(team_id, db)
 
@@ -125,12 +135,25 @@ def add_team_member(
     "/teams/{team_id}/members",
     response_model=list[TeamMembershipResponse],
     responses={
+        401: {"description": "Authentication required."},
+        403: {"description": "Insufficient permissions."},
         404: {"description": "Team not found."},
     },
 )
 def get_team_members(
     team_id: UUID,
     db: Annotated[Session, Depends(get_db)],
+    current_membership: Annotated[
+        OrganisationMembership,
+        Depends(
+            require_team_roles(
+                "OWNER",
+                "ADMIN",
+                "AGENT",
+                "REQUESTER",
+            )
+        ),
+    ],
 ):
     team = get_team_or_404(team_id, db)
 
@@ -148,6 +171,8 @@ def get_team_members(
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
         400: {"description": "Organisation is not active."},
+        401: {"description": "Authentication required."},
+        403: {"description": "Insufficient permissions."},
         404: {"description": "Team or team membership not found."},
     },
 )
@@ -155,6 +180,10 @@ def remove_team_member(
     team_id: UUID,
     organisation_membership_id: UUID,
     db: Annotated[Session, Depends(get_db)],
+    current_membership: Annotated[
+        OrganisationMembership,
+        Depends(require_team_roles("OWNER", "ADMIN")),
+    ],
 ):
     team = get_team_or_404(team_id, db)
 

@@ -7,6 +7,7 @@ export interface OrganisationContextType {
   selectedOrganisationId: string;
   setSelectedOrganisationId: (id: string) => void;
   isLoadingOrganisations: boolean;
+  refreshOrganisations: () => Promise<void>;
 }
 
 export const OrganisationContext = createContext<

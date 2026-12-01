@@ -35,6 +35,9 @@ def verify_access_token(token: str) -> str | None:
             token,
             settings.JWT_SECRET_KEY,
             algorithms=[settings.JWT_ALGORITHM],
+            options={
+                "require": ["sub", "iat", "exp", "type"],
+            },
         )
 
         if payload.get("type") != "access":
@@ -42,7 +45,7 @@ def verify_access_token(token: str) -> str | None:
 
         user_id = payload.get("sub")
 
-        if not isinstance(user_id, str):
+        if not isinstance(user_id, str) or not user_id.strip():
             return None
 
         return user_id

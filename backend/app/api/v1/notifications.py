@@ -13,9 +13,14 @@ from app.schemas.notification import (
     NotificationResponse,
     UnreadNotificationCountResponse,
 )
+from app.schemas.notification_preference import (
+    NotificationPreferenceResponse,
+    NotificationPreferenceUpdate,
+)
 from app.services.notification import (
     count_unread_notifications,
     get_member_notifications,
+    get_or_create_notification_preferences,
     mark_all_notifications_as_read,
     mark_notification_as_read,
 )
@@ -146,3 +151,69 @@ def mark_all_notifications_read(
     return MarkAllNotificationsReadResponse(
         updated_count=updated_count,
     )
+
+
+@router.get(
+    "/organisations/{organisation_id}/notification-preferences",
+    response_model=NotificationPreferenceResponse,
+)
+def get_notification_preferences(
+    organisation_id: UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> NotificationPreferenceResponse:
+    """Get or initialize the current member's notification preferences."""
+
+    membership = check_membership_roles(
+        organisation_id=organisation_id,
+        current_user=current_user,
+        db=db,
+        allowed_roles=("OWNER", "ADMIN", "AGENT", "REQUESTER"),
+    )
+
+    preferences = get_or_create_notification_preferences(
+        db=db,
+        organisation_id=organisation_id,
+        membership_id=membership.id,
+    )
+
+    db.commit()
+    db.refresh(preferences)
+
+    return preferences
+
+
+@router.patch(
+    "/organisations/{organisation_id}/notification-preferences",
+    response_model=NotificationPreferenceResponse,
+)
+def update_notification_preferences(
+    organisation_id: UUID,
+    preference_data: NotificationPreferenceUpdate,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> NotificationPreferenceResponse:
+    """Update the current member's own notification preferences."""
+
+    membership = check_membership_roles(
+        organisation_id=organisation_id,
+        current_user=current_user,
+        db=db,
+        allowed_roles=("OWNER", "ADMIN", "AGENT", "REQUESTER"),
+    )
+
+    preferences = get_or_create_notification_preferences(
+        db=db,
+        organisation_id=organisation_id,
+        membership_id=membership.id,
+    )
+
+    updates = preference_data.model_dump(exclude_unset=True)
+
+    for field, value in updates.items():
+        setattr(preferences, field, value)
+
+    db.commit()
+    db.refresh(preferences)
+
+    return preferences

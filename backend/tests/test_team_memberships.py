@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -5,6 +7,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 import app.models
+from app.core.jwt import create_access_token
 from app.db.base import Base
 from app.db.dependencies import get_db
 from app.main import app
@@ -53,10 +56,12 @@ def client(db_session_factory):
 
 
 def create_test_context(
+    client,
     db_session_factory,
     organisation_status="ACTIVE",
     membership_active=True,
     team_active=True,
+    actor_role="OWNER",
 ):
     with db_session_factory() as db:
         organisation = Organisation(
@@ -68,23 +73,41 @@ def create_test_context(
         db.add(organisation)
         db.flush()
 
-        user = User(
+        target_user = User(
             full_name="Test Agent",
-            email="agent@example.com",
+            email=f"agent-{uuid.uuid4()}@example.com",
             password_hash="test-password-hash",
         )
 
-        db.add(user)
+        db.add(target_user)
         db.flush()
 
         organisation_membership = OrganisationMembership(
             organisation_id=organisation.id,
-            user_id=user.id,
+            user_id=target_user.id,
             role="AGENT",
             is_active=membership_active,
         )
 
         db.add(organisation_membership)
+
+        actor_user = User(
+            full_name=f"Test {actor_role}",
+            email=f"{actor_role.lower()}-{uuid.uuid4()}@example.com",
+            password_hash="test-password-hash",
+        )
+
+        db.add(actor_user)
+        db.flush()
+
+        actor_membership = OrganisationMembership(
+            organisation_id=organisation.id,
+            user_id=actor_user.id,
+            role=actor_role,
+            is_active=True,
+        )
+
+        db.add(actor_membership)
 
         team = Team(
             organisation_id=organisation.id,
@@ -95,15 +118,56 @@ def create_test_context(
         db.add(team)
         db.commit()
 
-        return {
+        context = {
             "organisation_id": organisation.id,
             "organisation_membership_id": organisation_membership.id,
             "team_id": team.id,
         }
 
+        token = create_access_token(str(actor_user.id))
+
+    client.headers.update({"Authorization": f"Bearer {token}"})
+
+    return context
+
+
+def create_test_context_for_other_organisation(db_session_factory):
+    with db_session_factory() as db:
+        organisation = Organisation(
+            name="Another Organisation",
+            slug="another-organisation",
+            status="ACTIVE",
+        )
+
+        db.add(organisation)
+        db.flush()
+
+        user = User(
+            full_name="Another Agent",
+            email=f"another-agent-{uuid.uuid4()}@example.com",
+            password_hash="test-password-hash",
+        )
+
+        db.add(user)
+        db.flush()
+
+        membership = OrganisationMembership(
+            organisation_id=organisation.id,
+            user_id=user.id,
+            role="AGENT",
+            is_active=True,
+        )
+
+        db.add(membership)
+        db.commit()
+
+        return {
+            "organisation_membership_id": membership.id,
+        }
+
 
 def test_add_team_member(client, db_session_factory):
-    context = create_test_context(db_session_factory)
+    context = create_test_context(client, db_session_factory)
 
     response = client.post(
         f"/api/v1/teams/{context['team_id']}/members",
@@ -117,8 +181,60 @@ def test_add_team_member(client, db_session_factory):
     )
 
 
+@pytest.mark.parametrize("actor_role", ["OWNER", "ADMIN"])
+def test_owner_and_admin_can_add_team_members(
+    client,
+    db_session_factory,
+    actor_role,
+):
+    context = create_test_context(
+        client,
+        db_session_factory,
+        actor_role=actor_role,
+    )
+
+    response = client.post(
+        f"/api/v1/teams/{context['team_id']}/members",
+        json={"organisation_membership_id": str(context["organisation_membership_id"])},
+    )
+
+    assert response.status_code == 201
+
+
+@pytest.mark.parametrize("actor_role", ["AGENT", "REQUESTER"])
+def test_non_admin_cannot_add_team_members(
+    client,
+    db_session_factory,
+    actor_role,
+):
+    context = create_test_context(
+        client,
+        db_session_factory,
+        actor_role=actor_role,
+    )
+
+    response = client.post(
+        f"/api/v1/teams/{context['team_id']}/members",
+        json={"organisation_membership_id": str(context["organisation_membership_id"])},
+    )
+
+    assert response.status_code == 403
+
+
+def test_add_team_member_without_authentication(client, db_session_factory):
+    context = create_test_context(client, db_session_factory)
+    client.headers.pop("Authorization", None)
+
+    response = client.post(
+        f"/api/v1/teams/{context['team_id']}/members",
+        json={"organisation_membership_id": str(context["organisation_membership_id"])},
+    )
+
+    assert response.status_code == 401
+
+
 def test_add_duplicate_team_member(client, db_session_factory):
-    context = create_test_context(db_session_factory)
+    context = create_test_context(client, db_session_factory)
 
     payload = {"organisation_membership_id": str(context["organisation_membership_id"])}
 
@@ -137,7 +253,7 @@ def test_add_duplicate_team_member(client, db_session_factory):
 
 
 def test_get_team_members(client, db_session_factory):
-    context = create_test_context(db_session_factory)
+    context = create_test_context(client, db_session_factory)
 
     client.post(
         f"/api/v1/teams/{context['team_id']}/members",
@@ -153,8 +269,37 @@ def test_get_team_members(client, db_session_factory):
     )
 
 
+@pytest.mark.parametrize(
+    "actor_role",
+    ["OWNER", "ADMIN", "AGENT", "REQUESTER"],
+)
+def test_all_organisation_roles_can_view_team_members(
+    client,
+    db_session_factory,
+    actor_role,
+):
+    context = create_test_context(
+        client,
+        db_session_factory,
+        actor_role=actor_role,
+    )
+
+    response = client.get(f"/api/v1/teams/{context['team_id']}/members")
+
+    assert response.status_code == 200
+
+
+def test_get_team_members_without_authentication(client, db_session_factory):
+    context = create_test_context(client, db_session_factory)
+    client.headers.pop("Authorization", None)
+
+    response = client.get(f"/api/v1/teams/{context['team_id']}/members")
+
+    assert response.status_code == 401
+
+
 def test_remove_team_member(client, db_session_factory):
-    context = create_test_context(db_session_factory)
+    context = create_test_context(client, db_session_factory)
 
     client.post(
         f"/api/v1/teams/{context['team_id']}/members",
@@ -174,8 +319,69 @@ def test_remove_team_member(client, db_session_factory):
     assert list_response.json() == []
 
 
+@pytest.mark.parametrize("actor_role", ["OWNER", "ADMIN"])
+def test_owner_and_admin_can_remove_team_members(
+    client,
+    db_session_factory,
+    actor_role,
+):
+    context = create_test_context(
+        client,
+        db_session_factory,
+        actor_role=actor_role,
+    )
+
+    client.post(
+        f"/api/v1/teams/{context['team_id']}/members",
+        json={"organisation_membership_id": str(context["organisation_membership_id"])},
+    )
+
+    response = client.delete(
+        f"/api/v1/teams/{context['team_id']}/members/"
+        f"{context['organisation_membership_id']}"
+    )
+
+    assert response.status_code == 204
+
+
+@pytest.mark.parametrize("actor_role", ["AGENT", "REQUESTER"])
+def test_non_admin_cannot_remove_team_members(
+    client,
+    db_session_factory,
+    actor_role,
+):
+    context = create_test_context(
+        client,
+        db_session_factory,
+        actor_role=actor_role,
+    )
+
+    response = client.delete(
+        f"/api/v1/teams/{context['team_id']}/members/"
+        f"{context['organisation_membership_id']}"
+    )
+
+    assert response.status_code == 403
+
+
+def test_remove_team_member_without_authentication(
+    client,
+    db_session_factory,
+):
+    context = create_test_context(client, db_session_factory)
+    client.headers.pop("Authorization", None)
+
+    response = client.delete(
+        f"/api/v1/teams/{context['team_id']}/members/"
+        f"{context['organisation_membership_id']}"
+    )
+
+    assert response.status_code == 401
+
+
 def test_add_inactive_organisation_member(client, db_session_factory):
     context = create_test_context(
+        client,
         db_session_factory,
         membership_active=False,
     )
@@ -190,6 +396,7 @@ def test_add_inactive_organisation_member(client, db_session_factory):
 
 def test_add_member_to_inactive_team(client, db_session_factory):
     context = create_test_context(
+        client,
         db_session_factory,
         team_active=False,
     )
@@ -212,6 +419,7 @@ def test_add_member_to_inactive_organisation(
     organisation_status,
 ):
     context = create_test_context(
+        client,
         db_session_factory,
         organisation_status=organisation_status,
     )
@@ -228,7 +436,7 @@ def test_add_member_from_another_organisation(
     client,
     db_session_factory,
 ):
-    context = create_test_context(db_session_factory)
+    context = create_test_context(client, db_session_factory)
 
     other_context = create_test_context_for_other_organisation(db_session_factory)
 
@@ -244,46 +452,11 @@ def test_add_member_from_another_organisation(
     assert response.status_code == 404
 
 
-def create_test_context_for_other_organisation(db_session_factory):
-    with db_session_factory() as db:
-        organisation = Organisation(
-            name="Another Organisation",
-            slug="another-organisation",
-            status="ACTIVE",
-        )
-
-        db.add(organisation)
-        db.flush()
-
-        user = User(
-            full_name="Another Agent",
-            email="another-agent@example.com",
-            password_hash="test-password-hash",
-        )
-
-        db.add(user)
-        db.flush()
-
-        membership = OrganisationMembership(
-            organisation_id=organisation.id,
-            user_id=user.id,
-            role="AGENT",
-            is_active=True,
-        )
-
-        db.add(membership)
-        db.commit()
-
-        return {
-            "organisation_membership_id": membership.id,
-        }
-
-
 def test_remove_member_from_inactive_organisation(
     client,
     db_session_factory,
 ):
-    context = create_test_context(db_session_factory)
+    context = create_test_context(client, db_session_factory)
 
     client.post(
         f"/api/v1/teams/{context['team_id']}/members",

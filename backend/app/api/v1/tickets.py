@@ -39,7 +39,7 @@ from app.schemas.ticket import (
 from app.services.notification import create_notification
 from app.services.ticket_activity import record_ticket_activity
 from app.services.ticket_priority import calculate_ticket_priority
-from app.services.websocket_manager import manager
+from app.services.valkey_pubsub import publish_notification_event
 
 router = APIRouter(
     tags=["Tickets"],
@@ -271,7 +271,7 @@ def schedule_notification_delivery(
     ).model_dump(mode="json")
 
     background_tasks.add_task(
-        manager.send_to_member,
+        publish_notification_event,
         notification.recipient_membership_id,
         {
             "type": "NEW_NOTIFICATION",
@@ -364,7 +364,6 @@ def create_ticket(
         db.add(ticket)
         db.flush()
 
-        # Ensure the database-generated creation timestamp is available.
         db.refresh(ticket, attribute_names=["created_at"])
 
         ticket_sla = TicketSLA(
@@ -429,6 +428,8 @@ def get_organisation_tickets(
         ),
     ],
 ):
+    get_active_organisation(organisation_id, db)
+
     query = select(Ticket).where(
         Ticket.organisation_id == organisation_id,
     )
@@ -459,6 +460,7 @@ def get_organisation_tickets(
     "/tickets/{ticket_id}",
     response_model=TicketResponse,
     responses={
+        400: {"description": "Organisation is inactive or suspended."},
         401: {"description": "Authentication is required."},
         403: {"description": "User does not have permission."},
         404: {"description": "Ticket not found or not accessible."},
@@ -483,6 +485,8 @@ def get_ticket(
         db,
         ("OWNER", "ADMIN", "AGENT", "REQUESTER"),
     )
+
+    get_active_organisation(ticket.organisation_id, db)
 
     if current_membership.role == "REQUESTER":
         if ticket.requester_membership_id != current_membership.id:

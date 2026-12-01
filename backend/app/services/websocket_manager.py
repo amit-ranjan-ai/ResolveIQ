@@ -1,6 +1,9 @@
+import logging
 from uuid import UUID
 
-from fastapi import WebSocket, WebSocketDisconnect
+from fastapi import WebSocket
+
+logger = logging.getLogger(__name__)
 
 
 class ConnectionManager:
@@ -57,7 +60,13 @@ class ConnectionManager:
         for websocket in list(connections):
             try:
                 await websocket.send_json(message)
-            except (WebSocketDisconnect, RuntimeError, OSError):
+            except Exception:
+                logger.warning(
+                    "Failed to send WebSocket message to membership %s. "
+                    "Removing the failed connection.",
+                    membership_id,
+                    exc_info=True,
+                )
                 disconnected.append(websocket)
 
         for websocket in disconnected:

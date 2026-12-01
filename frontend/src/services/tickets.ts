@@ -31,6 +31,11 @@ export interface CreateTicketPayload {
   source: "WEB";
 }
 
+export interface TicketAssignmentPayload {
+  assigned_team_id: string | null;
+  assigned_agent_membership_id: string | null;
+}
+
 export async function getOrganisationTickets(
   organisationId: string,
 ): Promise<OrganisationTicket[]> {
@@ -59,6 +64,18 @@ export async function updateTicket(
 ): Promise<OrganisationTicket> {
   const response = await api.patch<OrganisationTicket>(
     `/tickets/${ticketId}`,
+    payload,
+  );
+
+  return response.data;
+}
+
+export async function assignTicket(
+  ticketId: string,
+  payload: TicketAssignmentPayload,
+): Promise<OrganisationTicket> {
+  const response = await api.patch<OrganisationTicket>(
+    `/tickets/${ticketId}/assignment`,
     payload,
   );
 

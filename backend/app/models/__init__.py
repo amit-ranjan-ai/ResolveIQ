@@ -1,5 +1,7 @@
 from app.models.category import Category
+from app.models.knowledge_article import KnowledgeArticle
 from app.models.notification import Notification
+from app.models.notification_preference import NotificationPreference
 from app.models.organisation import Organisation
 from app.models.organisation_membership import OrganisationMembership
 from app.models.sla_policy import SLAPolicy
@@ -15,7 +17,9 @@ from app.models.user import User
 
 __all__ = [
     "Category",
+    "KnowledgeArticle",
     "Notification",
+    "NotificationPreference",
     "Organisation",
     "OrganisationMembership",
     "SLAPolicy",

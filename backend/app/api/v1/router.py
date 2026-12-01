@@ -1,8 +1,11 @@
 from fastapi import APIRouter
 
 from app.api.v1.ai import router as ai_router
+from app.api.v1.assistant import router as assistant_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.categories import router as categories_router
+from app.api.v1.global_search import router as global_search_router
+from app.api.v1.knowledge_articles import router as knowledge_articles_router
 from app.api.v1.notification_websocket import router as notification_websocket_router
 from app.api.v1.notifications import router as notifications_router
 from app.api.v1.organisations import router as organisations_router
@@ -20,6 +23,7 @@ from app.api.v1.users import router as users_router
 
 api_router = APIRouter()
 
+
 api_router.include_router(auth_router)
 api_router.include_router(organisations_router)
 api_router.include_router(teams_router)
@@ -36,7 +40,10 @@ api_router.include_router(ticket_escalations_router)
 api_router.include_router(notifications_router)
 api_router.include_router(notification_websocket_router)
 api_router.include_router(categories_router)
+api_router.include_router(knowledge_articles_router)
+api_router.include_router(global_search_router)
 api_router.include_router(ai_router)
+api_router.include_router(assistant_router)
 
 
 @api_router.get("/status")

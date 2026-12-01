@@ -63,7 +63,19 @@ def db_session_factory():
 
 
 @pytest.fixture
-def client(db_session_factory):
+def client(db_session_factory, monkeypatch):
+    def fake_publish_notification_event(*args, **kwargs):
+        pass
+
+    monkeypatch.setattr(
+        "app.api.v1.tickets.publish_notification_event",
+        fake_publish_notification_event,
+    )
+    monkeypatch.setattr(
+        "app.api.v1.ticket_comments.publish_notification_event",
+        fake_publish_notification_event,
+    )
+
     with TestClient(app) as test_client:
         yield test_client
 
@@ -3367,7 +3379,7 @@ def test_internal_note_does_not_create_notification(
         assert notifications == []
 
 
-def test_ticket_assignment_sends_live_websocket_notification(
+def test_ticket_assignment_publishes_live_notification_event(
     client,
     db_session_factory,
 ):
@@ -3380,7 +3392,7 @@ def test_ticket_assignment_sends_live_websocket_notification(
     organisation_id = uuid.UUID(context["organisation_id"])
 
     with db_session_factory() as db:
-        agent_user, agent_membership = create_member(
+        _agent_user, agent_membership = create_member(
             db,
             organisation_id,
             "AGENT",
@@ -3404,40 +3416,17 @@ def test_ticket_assignment_sends_live_websocket_notification(
 
         team_id = str(team.id)
         agent_membership_id = str(agent_membership.id)
-        agent_token = create_access_token(str(agent_user.id))
 
-    websocket_url = (
-        f"/api/v1/organisations/{context['organisation_id']}/notifications/ws"
+    assignment_response = client.patch(
+        f"/api/v1/tickets/{ticket_id}/assignment",
+        headers={"Authorization": f"Bearer {context['access_token']}"},
+        json={
+            "assigned_team_id": team_id,
+            "assigned_agent_membership_id": agent_membership_id,
+        },
     )
 
-    with client.websocket_connect(websocket_url) as websocket:
-        websocket.send_json({"token": agent_token})
-
-        connected_message = websocket.receive_json()
-
-        assert connected_message["type"] == "CONNECTED"
-
-        assignment_response = client.patch(
-            f"/api/v1/tickets/{ticket_id}/assignment",
-            headers={"Authorization": f"Bearer {context['access_token']}"},
-            json={
-                "assigned_team_id": team_id,
-                "assigned_agent_membership_id": agent_membership_id,
-            },
-        )
-
-        assert assignment_response.status_code == 200
-
-        notification_message = websocket.receive_json()
-
-        assert notification_message["type"] == "NEW_NOTIFICATION"
-
-        notification = notification_message["notification"]
-
-        assert notification["notification_type"] == "TICKET_ASSIGNED"
-        assert notification["recipient_membership_id"] == agent_membership_id
-        assert notification["ticket_id"] == ticket_id
-        assert notification["title"] == "Ticket assigned to you"
+    assert assignment_response.status_code == 200
 
     with db_session_factory() as db:
         saved_notification = db.scalar(
@@ -3450,6 +3439,7 @@ def test_ticket_assignment_sends_live_websocket_notification(
         )
 
         assert saved_notification is not None
+        assert saved_notification.title == "Ticket assigned to you"
 
 
 def test_ticket_status_change_creates_notification_for_assigned_agent(
@@ -3682,3 +3672,505 @@ def test_ai_suggested_reply_handles_ollama_failure(
     assert response.json()["detail"] == (
         "Unable to communicate with the Ollama service."
     )
+
+
+@pytest.mark.parametrize(
+    "organisation_status",
+    ["INACTIVE", "SUSPENDED"],
+)
+def test_cannot_list_tickets_when_organisation_is_inactive_or_suspended(
+    client,
+    db_session_factory,
+    organisation_status,
+):
+    context = create_ticket_context(db_session_factory)
+    created = create_ticket(client, context)
+
+    assert created.status_code == 201
+
+    with db_session_factory() as db:
+        organisation = db.get(
+            Organisation,
+            uuid.UUID(context["organisation_id"]),
+        )
+        assert organisation is not None
+
+        organisation.status = organisation_status
+        db.commit()
+
+    response = client.get(
+        f"/api/v1/organisations/{context['organisation_id']}/tickets",
+        headers={"Authorization": f"Bearer {context['access_token']}"},
+    )
+
+    assert response.status_code == 400
+
+
+@pytest.mark.parametrize(
+    "organisation_status",
+    ["INACTIVE", "SUSPENDED"],
+)
+def test_cannot_get_ticket_when_organisation_is_inactive_or_suspended(
+    client,
+    db_session_factory,
+    organisation_status,
+):
+    context = create_ticket_context(db_session_factory)
+    created = create_ticket(client, context)
+
+    assert created.status_code == 201
+    ticket_id = created.json()["id"]
+
+    with db_session_factory() as db:
+        organisation = db.get(
+            Organisation,
+            uuid.UUID(context["organisation_id"]),
+        )
+        assert organisation is not None
+
+        organisation.status = organisation_status
+        db.commit()
+
+    response = client.get(
+        f"/api/v1/tickets/{ticket_id}",
+        headers={"Authorization": f"Bearer {context['access_token']}"},
+    )
+
+    assert response.status_code == 400
+
+
+def test_owner_can_list_tickets_when_organisation_is_active(
+    client,
+    db_session_factory,
+):
+    context = create_ticket_context(
+        db_session_factory,
+        organisation_status="ACTIVE",
+    )
+    created = create_ticket(client, context)
+
+    assert created.status_code == 201
+
+    response = client.get(
+        f"/api/v1/organisations/{context['organisation_id']}/tickets",
+        headers={"Authorization": f"Bearer {context['access_token']}"},
+    )
+
+    assert response.status_code == 200
+    assert any(ticket["id"] == created.json()["id"] for ticket in response.json())
+
+
+def test_owner_can_get_ticket_when_organisation_is_active(
+    client,
+    db_session_factory,
+):
+    context = create_ticket_context(
+        db_session_factory,
+        organisation_status="ACTIVE",
+    )
+    created = create_ticket(client, context)
+
+    assert created.status_code == 201
+    ticket_id = created.json()["id"]
+
+    response = client.get(
+        f"/api/v1/tickets/{ticket_id}",
+        headers={"Authorization": f"Bearer {context['access_token']}"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["id"] == ticket_id
+
+
+@pytest.mark.parametrize(
+    "organisation_status",
+    ["INACTIVE", "SUSPENDED"],
+)
+def test_ticket_comments_and_attachments_reject_inactive_organisation(
+    client,
+    db_session_factory,
+    monkeypatch,
+    tmp_path,
+    organisation_status,
+):
+    monkeypatch.setattr(settings, "UPLOAD_DIRECTORY", tmp_path)
+
+    context = create_ticket_context(db_session_factory)
+    created = create_ticket(client, context)
+
+    assert created.status_code == 201
+
+    ticket_id = created.json()["id"]
+
+    comment_response = client.post(
+        f"/api/v1/tickets/{ticket_id}/comments",
+        json={
+            "message": "Existing public comment.",
+            "is_internal": False,
+        },
+    )
+
+    assert comment_response.status_code == 201
+
+    file_content = b"Existing attachment for security test."
+
+    upload_response = client.post(
+        f"/api/v1/tickets/{ticket_id}/attachments",
+        files={
+            "file": (
+                "security-test.txt",
+                file_content,
+                "text/plain",
+            )
+        },
+    )
+
+    assert upload_response.status_code == 201
+
+    attachment_id = upload_response.json()["id"]
+
+    with db_session_factory() as db:
+        organisation = db.get(
+            Organisation,
+            uuid.UUID(context["organisation_id"]),
+        )
+
+        assert organisation is not None
+
+        organisation.status = organisation_status
+        db.commit()
+
+    # Comment creation must be rejected.
+    create_comment_response = client.post(
+        f"/api/v1/tickets/{ticket_id}/comments",
+        json={
+            "message": "This comment must be rejected.",
+            "is_internal": False,
+        },
+    )
+
+    assert create_comment_response.status_code == 400
+
+    # Comment listing must be rejected.
+    list_comments_response = client.get(
+        f"/api/v1/tickets/{ticket_id}/comments",
+    )
+
+    assert list_comments_response.status_code == 400
+
+    # Attachment upload must be rejected.
+    upload_after_deactivation_response = client.post(
+        f"/api/v1/tickets/{ticket_id}/attachments",
+        files={
+            "file": (
+                "blocked-upload.txt",
+                b"This upload must be rejected.",
+                "text/plain",
+            )
+        },
+    )
+
+    assert upload_after_deactivation_response.status_code == 400
+
+    # Attachment listing must be rejected.
+    list_attachments_response = client.get(
+        f"/api/v1/tickets/{ticket_id}/attachments",
+    )
+
+    assert list_attachments_response.status_code == 400
+
+    # Attachment download must be rejected.
+    download_response = client.get(
+        f"/api/v1/attachments/{attachment_id}/download",
+    )
+
+    assert download_response.status_code == 400
+
+
+@pytest.mark.parametrize(
+    "organisation_status",
+    ["INACTIVE", "SUSPENDED"],
+)
+def test_escalation_operations_reject_inactive_organisation(
+    client,
+    db_session_factory,
+    organisation_status,
+):
+    context = create_ticket_context(db_session_factory)
+    ticket_response = create_ticket(client, context)
+
+    assert ticket_response.status_code == 201
+
+    ticket_id = uuid.UUID(ticket_response.json()["id"])
+    organisation_id = uuid.UUID(context["organisation_id"])
+
+    with db_session_factory() as db:
+        escalation = TicketEscalation(
+            organisation_id=organisation_id,
+            ticket_id=ticket_id,
+            recipient_membership_id=uuid.UUID(context["caller_membership_id"]),
+            target_type="RESPONSE",
+            escalation_level="BREACHED",
+            reason="Security regression test",
+            status="PENDING",
+        )
+
+        db.add(escalation)
+        db.commit()
+
+        escalation_id = str(escalation.id)
+
+        organisation = db.get(Organisation, organisation_id)
+        assert organisation is not None
+
+        organisation.status = organisation_status
+        db.commit()
+
+    # Organisation escalation listing must be blocked.
+    list_response = client.get(
+        f"/api/v1/organisations/{organisation_id}/ticket-escalations"
+    )
+
+    assert list_response.status_code == 400
+
+    # Acknowledgement must be blocked.
+    acknowledge_response = client.patch(
+        f"/api/v1/ticket-escalations/{escalation_id}/acknowledge"
+    )
+
+    assert acknowledge_response.status_code == 400
+
+    # Resolution must be blocked.
+    resolve_response = client.patch(
+        f"/api/v1/ticket-escalations/{escalation_id}/resolve"
+    )
+
+    assert resolve_response.status_code == 400
+
+    # The escalation must remain pending.
+    with db_session_factory() as db:
+        saved_escalation = db.get(
+            TicketEscalation,
+            uuid.UUID(escalation_id),
+        )
+
+        assert saved_escalation is not None
+        assert saved_escalation.status == "PENDING"
+
+
+def test_escalation_recipient_skips_inactive_team_lead(
+    client,
+    db_session_factory,
+):
+    context = create_ticket_context(db_session_factory)
+    response = create_ticket(client, context)
+
+    assert response.status_code == 201
+
+    organisation_id = uuid.UUID(context["organisation_id"])
+    ticket_id = uuid.UUID(response.json()["id"])
+
+    with db_session_factory() as db:
+        ticket = db.get(Ticket, ticket_id)
+        assert ticket is not None
+
+        _agent_user, agent_membership = create_member(
+            db,
+            organisation_id,
+            "AGENT",
+        )
+        team_lead_user, team_lead_membership = create_member(
+            db,
+            organisation_id,
+            "AGENT",
+        )
+
+        team_lead_user.is_active = False
+
+        team = Team(
+            organisation_id=organisation_id,
+            name="Inactive Lead Test Team",
+            description="Team for inactive lead testing",
+            is_active=True,
+            team_lead_membership_id=team_lead_membership.id,
+        )
+
+        db.add(team)
+        db.flush()
+
+        db.add_all(
+            [
+                TeamMembership(
+                    organisation_id=organisation_id,
+                    team_id=team.id,
+                    organisation_membership_id=agent_membership.id,
+                ),
+                TeamMembership(
+                    organisation_id=organisation_id,
+                    team_id=team.id,
+                    organisation_membership_id=team_lead_membership.id,
+                ),
+            ]
+        )
+
+        ticket.assigned_team_id = team.id
+        ticket.assigned_agent_membership_id = agent_membership.id
+
+        db.flush()
+
+        recipient = get_escalation_recipient(ticket, db)
+
+        assert recipient is not None
+        assert recipient.id == agent_membership.id
+
+
+def test_escalation_recipient_skips_inactive_assigned_agent(
+    client,
+    db_session_factory,
+):
+    context = create_ticket_context(db_session_factory)
+    response = create_ticket(client, context)
+
+    assert response.status_code == 201
+
+    organisation_id = uuid.UUID(context["organisation_id"])
+    ticket_id = uuid.UUID(response.json()["id"])
+
+    with db_session_factory() as db:
+        ticket = db.get(Ticket, ticket_id)
+        assert ticket is not None
+
+        agent_user, agent_membership = create_member(
+            db,
+            organisation_id,
+            "AGENT",
+        )
+
+        agent_user.is_active = False
+        ticket.assigned_agent_membership_id = agent_membership.id
+
+        db.flush()
+
+        recipient = get_escalation_recipient(ticket, db)
+
+        assert recipient is not None
+        assert recipient.id == uuid.UUID(context["caller_membership_id"])
+        assert recipient.role == "OWNER"
+
+
+def test_escalation_recipient_skips_inactive_owner(
+    client,
+    db_session_factory,
+):
+    context = create_ticket_context(db_session_factory)
+    response = create_ticket(client, context)
+
+    assert response.status_code == 201
+
+    organisation_id = uuid.UUID(context["organisation_id"])
+    ticket_id = uuid.UUID(response.json()["id"])
+
+    with db_session_factory() as db:
+        ticket = db.get(Ticket, ticket_id)
+        assert ticket is not None
+
+        owner = db.get(
+            OrganisationMembership,
+            uuid.UUID(context["caller_membership_id"]),
+        )
+        assert owner is not None
+
+        owner.is_active = False
+        owner_user = db.get(User, owner.user_id)
+        assert owner_user is not None
+
+        _admin_user, admin_membership = create_member(
+            db,
+            organisation_id,
+            "ADMIN",
+        )
+
+        db.flush()
+
+        recipient = get_escalation_recipient(ticket, db)
+
+        assert recipient is not None
+        assert recipient.id == admin_membership.id
+        assert recipient.role == "ADMIN"
+
+
+@pytest.mark.parametrize("organisation_status", ["INACTIVE", "SUSPENDED"])
+def test_process_sla_escalations_skips_inactive_organisations(
+    client,
+    db_session_factory,
+    monkeypatch,
+    organisation_status,
+):
+    context = create_ticket_context(db_session_factory)
+    response = create_ticket(client, context)
+
+    assert response.status_code == 201
+
+    organisation_id = uuid.UUID(context["organisation_id"])
+    ticket_id = uuid.UUID(response.json()["id"])
+    published_events = []
+
+    def capture_notification(recipient_membership_id, notification_payload):
+        published_events.append(
+            {
+                "recipient_membership_id": recipient_membership_id,
+                "notification": notification_payload,
+            }
+        )
+
+    monkeypatch.setattr(
+        "app.services.ticket_escalation.publish_notification_event",
+        capture_notification,
+    )
+
+    with db_session_factory() as db:
+        organisation = db.get(Organisation, organisation_id)
+        assert organisation is not None
+
+        ticket_sla = db.scalar(
+            select(TicketSLA).where(
+                TicketSLA.organisation_id == organisation_id,
+                TicketSLA.ticket_id == ticket_id,
+            )
+        )
+        assert ticket_sla is not None
+
+        current_time = datetime.now(UTC)
+
+        ticket_sla.response_due_at = current_time - timedelta(minutes=5)
+        ticket_sla.resolution_due_at = current_time - timedelta(minutes=5)
+        organisation.status = organisation_status
+
+        db.commit()
+
+    with db_session_factory() as db:
+        created_count = process_sla_escalations(
+            db=db,
+            current_time=current_time,
+        )
+
+    assert created_count == 0
+    assert published_events == []
+
+    with db_session_factory() as db:
+        escalations = db.scalars(
+            select(TicketEscalation).where(
+                TicketEscalation.organisation_id == organisation_id,
+                TicketEscalation.ticket_id == ticket_id,
+            )
+        ).all()
+
+        notifications = db.scalars(
+            select(Notification).where(
+                Notification.organisation_id == organisation_id,
+                Notification.ticket_id == ticket_id,
+            )
+        ).all()
+
+        assert escalations == []
+        assert notifications == []

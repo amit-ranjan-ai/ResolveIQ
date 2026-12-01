@@ -25,7 +25,7 @@ from app.schemas.ticket_comment import (
 )
 from app.services.notification import create_notification
 from app.services.ticket_activity import record_ticket_activity
-from app.services.websocket_manager import manager
+from app.services.valkey_pubsub import publish_notification_event
 
 router = APIRouter(tags=["Ticket Comments"])
 
@@ -139,7 +139,7 @@ def create_ticket_comment(
     db.commit()
     db.refresh(comment)
 
-    # Deliver the saved notification through WebSocket after commit.
+    # Publish the saved notification through Valkey after commit.
     if notification is not None:
         db.refresh(notification)
 
@@ -148,7 +148,7 @@ def create_ticket_comment(
         ).model_dump(mode="json")
 
         background_tasks.add_task(
-            manager.send_to_member,
+            publish_notification_event,
             notification.recipient_membership_id,
             {
                 "type": "NEW_NOTIFICATION",

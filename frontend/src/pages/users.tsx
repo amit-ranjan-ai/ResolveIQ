@@ -1,217 +1,242 @@
+import { useCallback, useEffect, useState } from "react";
 import {
   Users,
-  UserRound,
-  ShieldCheck,
-  UserCog,
-  Building2,
-  Sparkles,
-  UserPlus,
-  KeyRound,
   UsersRound,
+  RefreshCw,
+  AlertCircle,
+  Building2,
 } from "lucide-react";
 
-import { PagePlaceholder } from "@/components/layout/page-placeholder";
+import { useOrganisation } from "@/contexts/use-organisation";
+import {
+  getMyOrganisationMembership,
+  getOrganisationMembers,
+  type MembershipRole,
+  type OrganisationMember,
+  type OrganisationMembership,
+} from "@/services/organisation-memberships";
+import { TeamsManagement } from "./teams-management";
+import { UsersPage as UsersDirectory } from "./users-directory";
 
-const userSections = [
-  {
-    title: "Employee Directory",
-    description:
-      "Access employee profiles and organisation member information.",
-    icon: UsersRound,
-    color: "text-blue-500",
-    gradient: "from-blue-500/15 to-cyan-500/5",
-  },
-  {
-    title: "Support Agents",
-    description:
-      "Organise IT support personnel and their operational responsibilities.",
-    icon: UserCog,
-    color: "text-violet-500",
-    gradient: "from-violet-500/15 to-purple-500/5",
-  },
-  {
-    title: "Access Control",
-    description:
-      "Review role-based permissions and organisation access management.",
-    icon: ShieldCheck,
-    color: "text-emerald-500",
-    gradient: "from-emerald-500/15 to-teal-500/5",
-  },
-  {
-    title: "Organisation Membership",
-    description: "Manage membership relationships across your organisation.",
-    icon: Building2,
-    color: "text-orange-500",
-    gradient: "from-orange-500/15 to-amber-500/5",
-  },
-];
+type PeopleTab = "users" | "teams";
 
-const roleCards = [
-  {
-    role: "Owner",
-    description: "Organisation ownership and administrative authority.",
-    icon: KeyRound,
-    color: "text-amber-500",
-    background: "bg-amber-500/10",
-  },
-  {
-    role: "Admin",
-    description: "Organisation administration and management.",
-    icon: ShieldCheck,
-    color: "text-violet-500",
-    background: "bg-violet-500/10",
-  },
-  {
-    role: "Agent",
-    description: "IT support operations and ticket handling.",
-    icon: UserCog,
-    color: "text-blue-500",
-    background: "bg-blue-500/10",
-  },
-  {
-    role: "Requester",
-    description: "Submit and track personal support requests.",
-    icon: UserRound,
-    color: "text-emerald-500",
-    background: "bg-emerald-500/10",
-  },
-];
+function getErrorMessage(error: unknown): string {
+  const apiError = error as {
+    response?: {
+      data?: {
+        detail?: string | { msg?: string }[];
+      };
+    };
+    message?: string;
+  };
+
+  const detail = apiError.response?.data?.detail;
+
+  if (typeof detail === "string") {
+    return detail;
+  }
+
+  if (Array.isArray(detail)) {
+    return detail.map((item) => item.msg ?? "Invalid input").join(", ");
+  }
+
+  return apiError.message || "Something went wrong. Please try again.";
+}
 
 export function UsersPage() {
+  const { selectedOrganisationId, organisations, isLoadingOrganisations } =
+    useOrganisation();
+
+  const [activeTab, setActiveTab] = useState<PeopleTab>("users");
+  const [membership, setMembership] = useState<OrganisationMembership | null>(
+    null,
+  );
+  const [members, setMembers] = useState<OrganisationMember[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const selectedOrganisation = organisations.find(
+    (organisation) => organisation.id === selectedOrganisationId,
+  );
+
+  const loadWorkspaceData = useCallback(async () => {
+    if (!selectedOrganisationId) {
+      setMembership(null);
+      setMembers([]);
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      setError("");
+
+      const currentMembership = await getMyOrganisationMembership(
+        selectedOrganisationId,
+      );
+
+      setMembership(currentMembership);
+
+      if (
+        currentMembership.role === "OWNER" ||
+        currentMembership.role === "ADMIN"
+      ) {
+        const organisationMembers = await getOrganisationMembers(
+          selectedOrganisationId,
+        );
+
+        setMembers(organisationMembers);
+      } else {
+        setMembers([]);
+      }
+    } catch (loadError) {
+      setMembership(null);
+      setMembers([]);
+      setError(getErrorMessage(loadError));
+    } finally {
+      setIsLoading(false);
+    }
+  }, [selectedOrganisationId]);
+
+  useEffect(() => {
+    void loadWorkspaceData();
+  }, [loadWorkspaceData]);
+
+  useEffect(() => {
+    setActiveTab("users");
+  }, [selectedOrganisationId]);
+
+  if (isLoadingOrganisations || isLoading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <div className="flex items-center gap-3 rounded-2xl border border-white/30 bg-background/70 px-5 py-4 shadow-lg backdrop-blur-xl">
+          <RefreshCw className="size-5 animate-spin text-primary" />
+          <span className="text-sm font-medium text-muted-foreground">
+            Loading people workspace...
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!selectedOrganisationId) {
+    return (
+      <section className="glass-strong glass-border rounded-2xl p-8 text-center">
+        <Building2 className="mx-auto size-10 text-muted-foreground" />
+        <h2 className="mt-3 font-semibold">No organisation selected</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Select an organisation to manage its users and teams.
+        </p>
+      </section>
+    );
+  }
+
+  if (error || !membership) {
+    return (
+      <section className="glass-strong glass-border rounded-2xl p-8">
+        <div className="flex items-start gap-3">
+          <AlertCircle className="mt-0.5 size-5 shrink-0 text-rose-600" />
+          <div className="min-w-0 flex-1">
+            <h2 className="font-semibold">Unable to load people workspace</h2>
+            <p className="mt-2 break-words text-sm text-muted-foreground">
+              {error || "Your organisation membership could not be loaded."}
+            </p>
+            <button
+              type="button"
+              onClick={() => void loadWorkspaceData()}
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground"
+            >
+              <RefreshCw className="size-4" />
+              Try again
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <div className="relative isolate space-y-6">
-      <div className="pointer-events-none absolute -right-12 top-0 -z-10 size-72 rounded-full bg-blue-500/10 blur-[100px] animate-pulse" />
-      <div className="pointer-events-none absolute -bottom-16 -left-12 -z-10 size-72 rounded-full bg-violet-500/10 blur-[100px] animate-pulse [animation-delay:2s]" />
+    <div className="relative isolate space-y-6 pb-8">
+      <div className="pointer-events-none absolute -right-12 top-0 -z-10 size-72 rounded-full bg-blue-500/10 blur-[100px]" />
+      <div className="pointer-events-none absolute -bottom-16 -left-12 -z-10 size-72 rounded-full bg-violet-500/10 blur-[100px]" />
 
-      <section className="glass-strong glass-border relative overflow-hidden rounded-3xl p-6 shadow-xl shadow-primary/5 sm:p-8">
+      <section className="glass-strong glass-border relative overflow-hidden rounded-3xl p-5 shadow-xl shadow-primary/5 sm:p-7">
         <div className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full bg-primary/10 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full bg-violet-500/10 blur-3xl" />
 
-        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-          <div className="max-w-xl">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary backdrop-blur-xl">
-              <Sparkles className="size-3.5" />
+        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary backdrop-blur-xl">
+              <UsersRound className="size-3.5" />
               ResolveIQ People Management
             </div>
 
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-              Users & <span className="text-gradient">Access</span>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              People & <span className="text-gradient">Teams</span>
             </h1>
 
-            <p className="mt-3 max-w-lg text-sm leading-6 text-muted-foreground sm:text-base">
-              Manage organisation members, IT support teams and role-based
-              access across your ResolveIQ workspace.
+            <p className="mt-2 text-sm text-muted-foreground">
+              Manage organisation members, support teams and access.
             </p>
-          </div>
 
-          <div className="flex size-24 shrink-0 items-center justify-center self-start rounded-3xl border border-white/20 bg-gradient-to-br from-primary/20 to-violet-500/10 shadow-xl shadow-primary/10 backdrop-blur-2xl sm:size-32 sm:self-center">
-            <Users className="size-12 text-primary sm:size-16" />
-          </div>
-        </div>
-      </section>
-
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {userSections.map((section, index) => {
-          const Icon = section.icon;
-
-          return (
-            <div
-              key={section.title}
-              className="glass glass-hover glass-border group relative overflow-hidden rounded-2xl p-5 shadow-lg shadow-primary/5 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-primary/10"
-              style={{ animationDelay: `${index * 80}ms` }}
-            >
-              <div
-                className={`absolute inset-0 bg-gradient-to-br ${section.gradient} opacity-60 transition-opacity duration-300 group-hover:opacity-100`}
-              />
-
-              <div className="relative">
-                <div
-                  className={`mb-4 flex size-11 items-center justify-center rounded-xl bg-background/60 ${section.color} shadow-sm backdrop-blur-xl transition-transform duration-300 group-hover:scale-110`}
-                >
-                  <Icon className="size-5" />
-                </div>
-
-                <h2 className="font-semibold">{section.title}</h2>
-
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  {section.description}
-                </p>
-              </div>
-            </div>
-          );
-        })}
-      </section>
-
-      <section className="glass-strong glass-border relative overflow-hidden rounded-2xl p-5 shadow-lg shadow-primary/5 sm:p-7">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <ShieldCheck className="size-5" />
-            </div>
-
-            <div>
-              <h2 className="font-semibold">Role-Based Access Control</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Understand the organisation roles supported by ResolveIQ.
+            {selectedOrganisation && (
+              <p className="mt-3 flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                <Building2 className="size-4" />
+                {selectedOrganisation.name}
               </p>
-            </div>
+            )}
           </div>
 
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {roleCards.map((role, index) => {
-              const Icon = role.icon;
-
-              return (
-                <div
-                  key={role.role}
-                  className="glass glass-border group rounded-xl p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
-                  style={{ animationDelay: `${index * 80}ms` }}
-                >
-                  <div
-                    className={`mb-3 flex size-10 items-center justify-center rounded-xl ${role.background} ${role.color} transition-transform duration-300 group-hover:scale-110`}
-                  >
-                    <Icon className="size-5" />
-                  </div>
-
-                  <h3 className="font-semibold">{role.role}</h3>
-
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    {role.description}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
+          <button
+            type="button"
+            onClick={() => void loadWorkspaceData()}
+            className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-xl border border-border/70 bg-background/50 px-4 py-2.5 text-xs font-semibold transition hover:bg-background sm:self-center"
+          >
+            <RefreshCw className="size-4" />
+            Refresh workspace
+          </button>
         </div>
       </section>
 
-      <section className="glass-strong glass-border relative overflow-hidden rounded-2xl p-6 shadow-lg shadow-primary/5 sm:p-8">
-        <div className="flex flex-col items-center py-7 text-center">
-          <div className="mb-5 flex size-16 items-center justify-center rounded-2xl border border-primary/15 bg-primary/10 text-primary shadow-lg shadow-primary/10">
-            <UserPlus className="size-8" />
-          </div>
+      <div className="glass glass-border flex flex-wrap gap-2 rounded-2xl p-2 shadow-lg shadow-primary/5">
+        <button
+          type="button"
+          onClick={() => setActiveTab("users")}
+          aria-current={activeTab === "users" ? "page" : undefined}
+          className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition sm:flex-none ${
+            activeTab === "users"
+              ? "bg-gradient-to-r from-blue-600 to-violet-600 text-white shadow-lg shadow-primary/20"
+              : "text-muted-foreground hover:bg-background/70 hover:text-foreground"
+          }`}
+        >
+          <Users className="size-4" />
+          Users
+        </button>
 
-          <h2 className="text-xl font-semibold tracking-tight">
-            Organisation People Workspace
-          </h2>
+        <button
+          type="button"
+          onClick={() => setActiveTab("teams")}
+          aria-current={activeTab === "teams" ? "page" : undefined}
+          className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition sm:flex-none ${
+            activeTab === "teams"
+              ? "bg-gradient-to-r from-blue-600 to-violet-600 text-white shadow-lg shadow-primary/20"
+              : "text-muted-foreground hover:bg-background/70 hover:text-foreground"
+          }`}
+        >
+          <UsersRound className="size-4" />
+          Teams
+        </button>
+      </div>
 
-          <p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">
-            Keep employee information, support responsibilities and organisation
-            access organised in one central workspace.
-          </p>
-
-          <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/5 px-3 py-1.5 text-xs font-medium text-primary">
-            <Users className="size-3.5" />
-            User management workspace
-          </div>
-        </div>
-      </section>
-
-      <PagePlaceholder
-        title="Users"
-        description="Manage employees, IT support agents and organisation access."
-        icon={<Users className="size-6" />}
-      />
+      {activeTab === "users" ? (
+        <UsersDirectory />
+      ) : (
+        <TeamsManagement
+          organisationId={selectedOrganisationId}
+          currentRole={membership.role as MembershipRole}
+          organisationMembers={members}
+          isLoadingMembers={isLoading}
+        />
+      )}
     </div>
   );
 }

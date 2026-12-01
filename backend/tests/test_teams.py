@@ -402,6 +402,8 @@ def test_patch_team_with_duplicate_name(client):
 
 
 def test_replace_nonexistent_team(client):
+    create_organisation(client)
+
     response = client.put(
         f"/api/v1/teams/{uuid.uuid4()}",
         json={
@@ -423,3 +425,48 @@ def test_patch_nonexistent_team(client):
     )
 
     assert response.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "organisation_status",
+    ["INACTIVE", "SUSPENDED"],
+)
+def test_get_organisation_teams_for_inactive_organisation(
+    client,
+    organisation_status,
+):
+    organisation = create_organisation(
+        client,
+        status=organisation_status,
+    )
+
+    response = client.get(f"/api/v1/organisations/{organisation['id']}/teams")
+
+    assert response.status_code == 400
+
+
+@pytest.mark.parametrize(
+    "organisation_status",
+    ["INACTIVE", "SUSPENDED"],
+)
+def test_get_team_for_inactive_organisation(
+    client,
+    organisation_status,
+):
+    organisation = create_organisation(client)
+
+    team = client.post(
+        f"/api/v1/organisations/{organisation['id']}/teams",
+        json={"name": "Support Team"},
+    ).json()
+
+    status_response = client.patch(
+        f"/api/v1/organisations/{organisation['id']}",
+        json={"status": organisation_status},
+    )
+
+    assert status_response.status_code == 200
+
+    response = client.get(f"/api/v1/teams/{team['id']}")
+
+    assert response.status_code == 400

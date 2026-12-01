@@ -17,6 +17,10 @@ import {
   Loader2,
   MessageSquare,
   Send,
+  UserRound,
+  Users,
+  Save,
+  UserX,
 } from "lucide-react";
 
 import {
@@ -29,9 +33,19 @@ import {
   getOrganisationTickets,
   createOrganisationTicket,
   updateTicket,
+  assignTicket,
   type OrganisationTicket,
 } from "@/services/tickets";
-import { getMyOrganisationMembership } from "@/services/organisation-memberships";
+import {
+  getMyOrganisationMembership,
+  getOrganisationMembers,
+  type OrganisationMember,
+} from "@/services/organisation-memberships";
+import {
+  getOrganisationTeams,
+  getTeamMembers,
+  type Team,
+} from "@/services/teams";
 import {
   getTicketActivities,
   type TicketActivity,
@@ -138,8 +152,18 @@ interface MembershipResult {
   error: string;
 }
 
+interface AssignmentOptionsResult {
+  organisationId: string;
+  teams: Team[];
+  members: OrganisationMember[];
+  teamMemberIds: Record<string, string[]>;
+  error: string;
+}
+
 export function Tickets() {
   const { selectedOrganisationId } = useOrganisation();
+  const [selectedTicket, setSelectedTicket] =
+    useState<OrganisationTicket | null>(null);
 
   const [ticketResult, setTicketResult] =
     useState<OrganisationTicketResult | null>(null);
@@ -175,12 +199,54 @@ export function Tickets() {
   const membershipRole = currentMembership?.role ?? "";
   const membershipError = currentMembership?.error ?? "";
 
+  const canManageAssignment = ["OWNER", "ADMIN"].includes(membershipRole);
+
+  const [assignmentOptionsResult, setAssignmentOptionsResult] =
+    useState<AssignmentOptionsResult | null>(null);
+
+  const assignmentOptions =
+    assignmentOptionsResult?.organisationId === selectedOrganisationId
+      ? assignmentOptionsResult
+      : null;
+
+  const assignmentTeams = assignmentOptions?.teams ?? [];
+  const assignmentMembers = assignmentOptions?.members ?? [];
+  const teamMemberIds = assignmentOptions?.teamMemberIds ?? {};
+  const assignmentOptionsError = assignmentOptions?.error ?? "";
+
+  const [isLoadingAssignmentOptions, setIsLoadingAssignmentOptions] =
+    useState(false);
+
+  const [assignmentTeamId, setAssignmentTeamId] = useState("");
+  const [assignmentAgentMembershipId, setAssignmentAgentMembershipId] =
+    useState("");
+  const [isSavingAssignment, setIsSavingAssignment] = useState(false);
+  const [assignmentError, setAssignmentError] = useState("");
+  const [assignmentSuccess, setAssignmentSuccess] = useState("");
+
+  const eligibleAgents =
+    assignmentTeamId && teamMemberIds[assignmentTeamId]
+      ? assignmentMembers.filter(
+          (member) =>
+            teamMemberIds[assignmentTeamId].includes(member.id) &&
+            member.role === "AGENT" &&
+            member.is_active &&
+            member.user_is_active,
+        )
+      : [];
+
+  const selectedAssignmentTeam = assignmentTeams.find(
+    (team) => team.id === selectedTicket?.assigned_team_id,
+  );
+
+  const selectedAssignmentAgent = assignmentMembers.find(
+    (member) => member.id === selectedTicket?.assigned_agent_membership_id,
+  );
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
 
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [selectedTicket, setSelectedTicket] =
-    useState<OrganisationTicket | null>(null);
 
   const selectedTicketId = selectedTicket?.id ?? null;
 
@@ -197,6 +263,7 @@ export function Tickets() {
   const [isLoadingCommentsState, setIsLoadingComments] = useState(false);
 
   const isLoadingComments = Boolean(selectedTicketId) && isLoadingCommentsState;
+
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
   const [commentDraft, setCommentDraft] = useState("");
   const [isInternalNote, setIsInternalNote] = useState(false);
@@ -219,6 +286,7 @@ export function Tickets() {
 
   const [replySuggestion, setReplySuggestion] =
     useState<TicketReplySuggestionResponse | null>(null);
+
   const [replyDraft, setReplyDraft] = useState("");
   const [isGeneratingReply, setIsGeneratingReply] = useState(false);
   const [replyError, setReplyError] = useState("");
@@ -229,10 +297,6 @@ export function Tickets() {
   const [actionError, setActionError] = useState("");
 
   const selectedTicketIdRef = useRef<string | null>(null);
-
-  const canGenerateAIReply = ["OWNER", "ADMIN", "AGENT"].includes(
-    membershipRole,
-  );
 
   function handleSelectTicket(ticket: OrganisationTicket) {
     selectedTicketIdRef.current = ticket.id;
@@ -248,6 +312,12 @@ export function Tickets() {
     setCommentsError("");
 
     setActionError("");
+    setAssignmentError("");
+    setAssignmentSuccess("");
+
+    setAssignmentTeamId(ticket.assigned_team_id ?? "");
+    setAssignmentAgentMembershipId(ticket.assigned_agent_membership_id ?? "");
+
     setSelectedTicket(ticket);
   }
 
@@ -476,6 +546,77 @@ export function Tickets() {
   }, [selectedOrganisationId]);
 
   useEffect(() => {
+    if (!selectedOrganisationId || !canManageAssignment) {
+      setIsLoadingAssignmentOptions(false);
+      return;
+    }
+
+    const organisationId = selectedOrganisationId;
+    let active = true;
+
+    async function fetchAssignmentOptions() {
+      setIsLoadingAssignmentOptions(true);
+
+      try {
+        const [teams, members] = await Promise.all([
+          getOrganisationTeams(organisationId),
+          getOrganisationMembers(organisationId),
+        ]);
+
+        const activeTeams = teams.filter((team) => team.is_active);
+
+        const teamMembershipResults = await Promise.all(
+          activeTeams.map(async (team) => ({
+            teamId: team.id,
+            members: await getTeamMembers(team.id),
+          })),
+        );
+
+        const membershipMap: Record<string, string[]> = {};
+
+        for (const result of teamMembershipResults) {
+          membershipMap[result.teamId] = result.members.map(
+            (teamMember) => teamMember.organisation_membership_id,
+          );
+        }
+
+        if (active) {
+          setAssignmentOptionsResult({
+            organisationId,
+            teams: activeTeams,
+            members,
+            teamMemberIds: membershipMap,
+            error: "",
+          });
+        }
+      } catch (err) {
+        console.error("Failed to load assignment options:", err);
+
+        if (active) {
+          setAssignmentOptionsResult({
+            organisationId,
+            teams: [],
+            members: [],
+            teamMemberIds: {},
+            error:
+              "Unable to load teams and agents. Refresh the page and try again.",
+          });
+        }
+      } finally {
+        if (active) {
+          setIsLoadingAssignmentOptions(false);
+        }
+      }
+    }
+
+    void fetchAssignmentOptions();
+
+    return () => {
+      active = false;
+    };
+  }, [selectedOrganisationId, canManageAssignment]);
+
+  useEffect(() => {
     selectedTicketIdRef.current = selectedTicketId;
 
     if (!selectedTicketId) {
@@ -648,6 +789,87 @@ export function Tickets() {
     }
   }
 
+  async function handleSaveAssignment() {
+    if (!selectedTicket || !canManageAssignment || isSavingAssignment) {
+      return;
+    }
+
+    if (
+      assignmentTeamId &&
+      !assignmentTeams.some((team) => team.id === assignmentTeamId)
+    ) {
+      setAssignmentError("Please select an active team.");
+      return;
+    }
+
+    if (
+      assignmentAgentMembershipId &&
+      !eligibleAgents.some((agent) => agent.id === assignmentAgentMembershipId)
+    ) {
+      setAssignmentError(
+        "Please select an active agent who belongs to the selected team.",
+      );
+      return;
+    }
+
+    const ticketId = selectedTicket.id;
+    const organisationId = selectedTicket.organisation_id;
+
+    setIsSavingAssignment(true);
+    setAssignmentError("");
+    setAssignmentSuccess("");
+
+    try {
+      const updatedTicket = await assignTicket(ticketId, {
+        assigned_team_id: assignmentTeamId || null,
+        assigned_agent_membership_id: assignmentAgentMembershipId || null,
+      });
+
+      setTicketResult((previous) => {
+        if (previous?.organisationId !== organisationId) {
+          return previous;
+        }
+
+        return {
+          organisationId,
+          tickets: previous.tickets.map((ticket) =>
+            ticket.id === ticketId ? updatedTicket : ticket,
+          ),
+        };
+      });
+
+      if (selectedTicketIdRef.current === ticketId) {
+        setSelectedTicket(updatedTicket);
+        setAssignmentTeamId(updatedTicket.assigned_team_id ?? "");
+        setAssignmentAgentMembershipId(
+          updatedTicket.assigned_agent_membership_id ?? "",
+        );
+
+        try {
+          const updatedActivities = await getTicketActivities(ticketId);
+
+          if (selectedTicketIdRef.current === ticketId) {
+            setActivityResult({
+              ticketId,
+              activities: updatedActivities,
+            });
+          }
+        } catch (activityErr) {
+          console.error("Failed to refresh ticket activities:", activityErr);
+        }
+
+        setAssignmentSuccess("Ticket assignment updated successfully.");
+      }
+    } catch (err) {
+      console.error("Failed to assign ticket:", err);
+      setAssignmentError(
+        "Unable to update ticket assignment. Check that the selected agent belongs to the selected team and try again.",
+      );
+    } finally {
+      setIsSavingAssignment(false);
+    }
+  }
+
   const filteredTickets = tickets.filter((ticket) => {
     const matchesSearch = [
       ticket.ticket_number,
@@ -698,6 +920,10 @@ export function Tickets() {
       background: "bg-green-500/10",
     },
   ];
+
+  const canGenerateAIReply = ["OWNER", "ADMIN", "AGENT"].includes(
+    membershipRole,
+  );
 
   return (
     <div className="tickets-glass relative isolate space-y-6">
@@ -831,7 +1057,7 @@ export function Tickets() {
                   aria-label="Filter tickets by status"
                   className="h-10 min-w-0 bg-transparent text-sm outline-none"
                 >
-                  <option value="All">All statuses</option>
+                  <option value="All">All</option>
                   {availableStatuses.map((status) => (
                     <option key={status} value={status}>
                       {status}
@@ -1041,6 +1267,215 @@ export function Tickets() {
                 </div>
               </div>
 
+              {canManageAssignment && (
+                <section className="glass glass-border space-y-4 rounded-2xl p-5 shadow-lg shadow-primary/5">
+                  <div className="flex items-center gap-3">
+                    <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                      <Users className="size-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold">Ticket Assignment</h3>
+                      <p className="text-xs text-muted-foreground">
+                        Assign this ticket to an active support team and agent.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <label
+                        htmlFor="assignment-team"
+                        className="text-sm font-medium"
+                      >
+                        Assign to team
+                      </label>
+
+                      <select
+                        id="assignment-team"
+                        value={assignmentTeamId}
+                        disabled={
+                          isLoadingAssignmentOptions || isSavingAssignment
+                        }
+                        onChange={(event) => {
+                          setAssignmentTeamId(event.target.value);
+                          setAssignmentAgentMembershipId("");
+                          setAssignmentError("");
+                          setAssignmentSuccess("");
+                        }}
+                        className="w-full rounded-xl border border-white/10 bg-white/20 px-3 py-2.5 text-sm outline-none backdrop-blur-xl transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/20 disabled:opacity-50 dark:bg-white/[0.03]"
+                      >
+                        <option value="">Unassigned team</option>
+                        {assignmentTeams.map((team) => (
+                          <option key={team.id} value={team.id}>
+                            {team.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <label
+                        htmlFor="assignment-agent"
+                        className="text-sm font-medium"
+                      >
+                        Assign to agent
+                      </label>
+
+                      <select
+                        id="assignment-agent"
+                        value={assignmentAgentMembershipId}
+                        disabled={
+                          !assignmentTeamId ||
+                          isLoadingAssignmentOptions ||
+                          isSavingAssignment
+                        }
+                        onChange={(event) => {
+                          setAssignmentAgentMembershipId(event.target.value);
+                          setAssignmentError("");
+                          setAssignmentSuccess("");
+                        }}
+                        className="w-full rounded-xl border border-white/10 bg-white/20 px-3 py-2.5 text-sm outline-none backdrop-blur-xl transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/20 disabled:opacity-50 dark:bg-white/[0.03]"
+                      >
+                        <option value="">Unassigned agent</option>
+
+                        {assignmentAgentMembershipId &&
+                          !eligibleAgents.some(
+                            (agent) => agent.id === assignmentAgentMembershipId,
+                          ) && (
+                            <option value={assignmentAgentMembershipId}>
+                              Current agent (not eligible)
+                            </option>
+                          )}
+
+                        {eligibleAgents.map((agent) => (
+                          <option key={agent.id} value={agent.id}>
+                            {agent.full_name} ({agent.email})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {isLoadingAssignmentOptions && (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Loader2 className="size-4 animate-spin" />
+                      Loading teams and agents...
+                    </div>
+                  )}
+
+                  {assignmentOptionsError && (
+                    <p
+                      role="alert"
+                      className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-sm text-red-600"
+                    >
+                      {assignmentOptionsError}
+                    </p>
+                  )}
+
+                  {!isLoadingAssignmentOptions &&
+                    !assignmentOptionsError &&
+                    assignmentTeamId &&
+                    eligibleAgents.length === 0 && (
+                      <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-400">
+                        No active agents are available in this team. Add an
+                        active AGENT member to the team before assigning it.
+                      </p>
+                    )}
+
+                  {!isLoadingAssignmentOptions &&
+                    !assignmentOptionsError &&
+                    assignmentTeams.length === 0 && (
+                      <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-400">
+                        There are no active teams in this organisation yet.
+                      </p>
+                    )}
+
+                  <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      Current assignment
+                    </p>
+
+                    <div className="mt-2 space-y-1 text-sm">
+                      <p className="flex items-center gap-2">
+                        <Users className="size-4 text-muted-foreground" />
+                        <span>
+                          {selectedAssignmentTeam?.name ??
+                            (selectedTicket.assigned_team_id
+                              ? "Previously assigned team"
+                              : "No team assigned")}
+                        </span>
+                      </p>
+
+                      <p className="flex items-center gap-2">
+                        <UserRound className="size-4 text-muted-foreground" />
+                        <span>
+                          {selectedAssignmentAgent?.full_name ??
+                            (selectedTicket.assigned_agent_membership_id
+                              ? "Previously assigned agent"
+                              : "No agent assigned")}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  {assignmentError && (
+                    <p
+                      role="alert"
+                      className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-sm text-red-600"
+                    >
+                      {assignmentError}
+                    </p>
+                  )}
+
+                  {assignmentSuccess && (
+                    <p
+                      role="status"
+                      className="rounded-xl border border-green-500/20 bg-green-500/5 p-3 text-sm text-green-700 dark:text-green-400"
+                    >
+                      {assignmentSuccess}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAssignmentTeamId("");
+                        setAssignmentAgentMembershipId("");
+                        setAssignmentError("");
+                        setAssignmentSuccess("");
+                      }}
+                      disabled={
+                        isSavingAssignment ||
+                        (!assignmentTeamId && !assignmentAgentMembershipId)
+                      }
+                      className="glass glass-border inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-all hover:bg-primary/5 disabled:opacity-50"
+                    >
+                      <UserX className="size-4" />
+                      Clear selection
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleSaveAssignment()}
+                      disabled={
+                        isSavingAssignment ||
+                        isLoadingAssignmentOptions ||
+                        Boolean(assignmentOptionsError)
+                      }
+                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-blue-500 px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isSavingAssignment ? (
+                        <Loader2 className="size-4 animate-spin" />
+                      ) : (
+                        <Save className="size-4" />
+                      )}
+                      {isSavingAssignment ? "Saving..." : "Save Assignment"}
+                    </button>
+                  </div>
+                </section>
+              )}
+
               <div className="glass glass-border rounded-xl p-4">
                 <label
                   htmlFor="details-ticket-status"
@@ -1149,7 +1584,6 @@ export function Tickets() {
                 </section>
               )}
 
-              {/* Comments and Internal Notes */}
               <section className="glass glass-border space-y-4 rounded-2xl p-5 shadow-lg shadow-primary/5">
                 <div className="flex items-center gap-2">
                   <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -1310,7 +1744,6 @@ export function Tickets() {
                 </div>
               </section>
 
-              {/* Activity History */}
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
                   <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">

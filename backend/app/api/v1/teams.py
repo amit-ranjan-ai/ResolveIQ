@@ -43,7 +43,7 @@ def get_active_organisation(
     if organisation.status != "ACTIVE":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Teams cannot be modified for an inactive or suspended organisation.",
+            detail="This operation is not allowed for an inactive or suspended organisation.",
         )
 
     return organisation
@@ -70,6 +70,8 @@ def get_team_or_404(
     status_code=status.HTTP_201_CREATED,
     responses={
         400: {"description": "Organisation is not active."},
+        401: {"description": "Authentication required."},
+        403: {"description": "Insufficient permissions."},
         404: {"description": "Organisation not found."},
         409: {"description": "A team with this name already exists."},
     },
@@ -107,6 +109,12 @@ def create_team(
 @router.get(
     "/organisations/{organisation_id}/teams",
     response_model=list[TeamResponse],
+    responses={
+        400: {"description": "Organisation is not active."},
+        401: {"description": "Authentication required."},
+        403: {"description": "Insufficient permissions."},
+        404: {"description": "Organisation not found."},
+    },
 )
 def get_organisation_teams(
     organisation_id: UUID,
@@ -123,13 +131,7 @@ def get_organisation_teams(
         ),
     ],
 ):
-    organisation = db.get(Organisation, organisation_id)
-
-    if organisation is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Organisation not found.",
-        )
+    get_active_organisation(organisation_id, db)
 
     statement = (
         select(Team)
@@ -144,7 +146,10 @@ def get_organisation_teams(
     "/teams/{team_id}",
     response_model=TeamResponse,
     responses={
-        404: {"description": "Team not found."},
+        400: {"description": "Organisation is not active."},
+        401: {"description": "Authentication required."},
+        403: {"description": "Insufficient permissions."},
+        404: {"description": "Team or organisation not found."},
     },
 )
 def get_team(
@@ -162,7 +167,10 @@ def get_team(
         ),
     ],
 ):
-    return get_team_or_404(team_id, db)
+    team = get_team_or_404(team_id, db)
+    get_active_organisation(team.organisation_id, db)
+
+    return team
 
 
 @router.put(
@@ -170,6 +178,8 @@ def get_team(
     response_model=TeamResponse,
     responses={
         400: {"description": "Organisation is not active."},
+        401: {"description": "Authentication required."},
+        403: {"description": "Insufficient permissions."},
         404: {"description": "Team or organisation not found."},
         409: {"description": "A team with this name already exists."},
     },
@@ -178,6 +188,10 @@ def replace_team(
     team_id: UUID,
     team_data: TeamReplace,
     db: Annotated[Session, Depends(get_db)],
+    current_membership: Annotated[
+        OrganisationMembership,
+        Depends(require_team_roles("OWNER", "ADMIN")),
+    ],
 ):
     team = get_team_or_404(team_id, db)
     get_active_organisation(team.organisation_id, db)
@@ -203,6 +217,8 @@ def replace_team(
     response_model=TeamResponse,
     responses={
         400: {"description": "Organisation is not active or no fields provided."},
+        401: {"description": "Authentication required."},
+        403: {"description": "Insufficient permissions."},
         404: {"description": "Team or organisation not found."},
         409: {"description": "A team with this name already exists."},
     },
@@ -213,12 +229,7 @@ def update_team(
     db: Annotated[Session, Depends(get_db)],
     current_membership: Annotated[
         OrganisationMembership,
-        Depends(
-            require_team_roles(
-                "OWNER",
-                "ADMIN",
-            )
-        ),
+        Depends(require_team_roles("OWNER", "ADMIN")),
     ],
 ):
     team = get_team_or_404(team_id, db)
@@ -253,8 +264,12 @@ def update_team(
     response_model=TeamResponse,
     responses={
         400: {
-            "description": "Organisation, team, or membership is inactive or role is ineligible."
+            "description": (
+                "Organisation, team, or membership is inactive or role is ineligible."
+            )
         },
+        401: {"description": "Authentication required."},
+        403: {"description": "Insufficient permissions."},
         404: {"description": "Team or organisation membership not found."},
     },
 )
@@ -264,12 +279,7 @@ def update_team_lead(
     db: Annotated[Session, Depends(get_db)],
     current_membership: Annotated[
         OrganisationMembership,
-        Depends(
-            require_team_roles(
-                "OWNER",
-                "ADMIN",
-            )
-        ),
+        Depends(require_team_roles("OWNER", "ADMIN")),
     ],
 ):
     team = get_team_or_404(team_id, db)
@@ -330,7 +340,10 @@ def update_team_lead(
     if team_membership is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="The selected member must belong to this team before becoming Team Lead.",
+            detail=(
+                "The selected member must belong to this team "
+                "before becoming Team Lead."
+            ),
         )
 
     team.team_lead_membership_id = organisation_membership.id

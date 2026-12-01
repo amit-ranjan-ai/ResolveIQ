@@ -10,12 +10,34 @@ from app.core.authorization import check_membership_roles
 from app.core.dependencies import get_current_user
 from app.core.ticket_access import get_accessible_ticket
 from app.db.dependencies import get_db
+from app.models.organisation import Organisation
 from app.models.organisation_membership import OrganisationMembership
 from app.models.ticket_escalation import TicketEscalation
 from app.models.user import User
 from app.schemas.ticket_escalation import TicketEscalationResponse
 
 router = APIRouter(tags=["Ticket Escalations"])
+
+
+def require_active_organisation(
+    organisation_id: UUID,
+    db: Session,
+) -> None:
+    """Ensure operational escalation actions use an active organisation."""
+
+    organisation = db.get(Organisation, organisation_id)
+
+    if organisation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Organisation not found.",
+        )
+
+    if organisation.status != "ACTIVE":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This organisation is not active.",
+        )
 
 
 def get_manageable_escalation(
@@ -39,6 +61,8 @@ def get_manageable_escalation(
         db=db,
         allowed_roles=("OWNER", "ADMIN", "AGENT"),
     )
+
+    require_active_organisation(escalation.organisation_id, db)
 
     if (
         membership.role == "AGENT"
@@ -69,6 +93,8 @@ def list_organisation_escalations(
         db=db,
         allowed_roles=("OWNER", "ADMIN", "AGENT"),
     )
+
+    require_active_organisation(organisation_id, db)
 
     query = select(TicketEscalation).where(
         TicketEscalation.organisation_id == organisation_id,

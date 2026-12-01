@@ -1,10 +1,22 @@
-from datetime import UTC
+from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.notification import Notification
+from app.models.notification_preference import NotificationPreference
+from app.models.organisation import Organisation
+from app.models.organisation_membership import OrganisationMembership
+from app.models.user import User
+
+NOTIFICATION_PREFERENCE_FIELDS = {
+    "TICKET_ASSIGNED": "ticket_assignments",
+    "TICKET_STATUS_CHANGED": "ticket_status_changes",
+    "TICKET_COMMENT_ADDED": "ticket_comments",
+    "SLA_AT_RISK": "sla_alerts",
+    "SLA_BREACHED": "sla_alerts",
+}
 
 
 def create_notification(
@@ -15,8 +27,40 @@ def create_notification(
     title: str,
     message: str,
     ticket_id: UUID | None = None,
-) -> Notification:
-    """Create a notification for an organisation member."""
+) -> Notification | None:
+    """Create a notification only for an active, eligible recipient."""
+
+    recipient_is_active = db.scalar(
+        select(OrganisationMembership.id)
+        .join(User, User.id == OrganisationMembership.user_id)
+        .join(
+            Organisation,
+            Organisation.id == OrganisationMembership.organisation_id,
+        )
+        .where(
+            OrganisationMembership.id == recipient_membership_id,
+            OrganisationMembership.organisation_id == organisation_id,
+            OrganisationMembership.is_active.is_(True),
+            User.is_active.is_(True),
+            Organisation.status == "ACTIVE",
+        )
+    )
+
+    if recipient_is_active is None:
+        return None
+
+    preference_field = NOTIFICATION_PREFERENCE_FIELDS.get(notification_type)
+
+    if preference_field is not None:
+        preferences = db.scalar(
+            select(NotificationPreference).where(
+                NotificationPreference.organisation_id == organisation_id,
+                NotificationPreference.membership_id == recipient_membership_id,
+            )
+        )
+
+        if preferences is not None and not getattr(preferences, preference_field):
+            return None
 
     notification = Notification(
         organisation_id=organisation_id,
@@ -30,6 +74,34 @@ def create_notification(
     db.add(notification)
 
     return notification
+
+
+def get_or_create_notification_preferences(
+    db: Session,
+    organisation_id: UUID,
+    membership_id: UUID,
+) -> NotificationPreference:
+    """Get a member's preferences or create them with default settings."""
+
+    preferences = db.scalar(
+        select(NotificationPreference).where(
+            NotificationPreference.organisation_id == organisation_id,
+            NotificationPreference.membership_id == membership_id,
+        )
+    )
+
+    if preferences is not None:
+        return preferences
+
+    preferences = NotificationPreference(
+        organisation_id=organisation_id,
+        membership_id=membership_id,
+    )
+
+    db.add(preferences)
+    db.flush()
+
+    return preferences
 
 
 def get_member_notifications(
@@ -62,8 +134,6 @@ def count_unread_notifications(
 ) -> int:
     """Count unread notifications for one organisation member."""
 
-    from sqlalchemy import func
-
     query = select(func.count(Notification.id)).where(
         Notification.organisation_id == organisation_id,
         Notification.recipient_membership_id == recipient_membership_id,
@@ -93,8 +163,6 @@ def mark_notification_as_read(
         return None
 
     if not notification.is_read:
-        from datetime import datetime
-
         notification.is_read = True
         notification.read_at = datetime.now(UTC)
 
@@ -107,8 +175,6 @@ def mark_all_notifications_as_read(
     recipient_membership_id: UUID,
 ) -> int:
     """Mark all unread notifications for one member as read."""
-
-    from datetime import datetime
 
     notifications = db.scalars(
         select(Notification).where(

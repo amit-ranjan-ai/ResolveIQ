@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ChevronRight, Home } from "lucide-react";
 
+import { AssistantDrawer } from "@/components/assistant/assistant-drawer";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 
@@ -20,6 +21,8 @@ const breadcrumbNames: Record<string, string> = {
 
 export function AppLayout({ children }: AppLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+
   const location = useLocation();
 
   const currentSegment = location.pathname.split("/").filter(Boolean);
@@ -40,7 +43,10 @@ export function AppLayout({ children }: AppLayoutProps) {
       <AppSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-        <AppHeader onMenuClick={() => setSidebarOpen(true)} />
+        <AppHeader
+          onMenuClick={() => setSidebarOpen(true)}
+          onAssistantClick={() => setAssistantOpen(true)}
+        />
 
         <main className="min-w-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <nav
@@ -69,6 +75,11 @@ export function AppLayout({ children }: AppLayoutProps) {
           <div className="animate-in fade-in duration-500">{children}</div>
         </main>
       </div>
+
+      <AssistantDrawer
+        open={assistantOpen}
+        onClose={() => setAssistantOpen(false)}
+      />
     </div>
   );
 }

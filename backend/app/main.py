@@ -5,17 +5,58 @@ from uuid import UUID
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1.router import api_router
 from app.core.config import settings
+from app.db.session import SessionLocal
+from app.models.organisation import Organisation
+from app.models.organisation_membership import OrganisationMembership
+from app.models.user import User
 from app.services.valkey_pubsub import notification_event_stream
 from app.services.websocket_manager import manager
 
 logger = logging.getLogger(__name__)
 
 
+def has_active_notification_recipient(
+    membership_id: UUID,
+) -> bool:
+    """Check whether a notification recipient still has active access."""
+
+    try:
+        with SessionLocal() as db:
+            recipient = db.scalar(
+                select(OrganisationMembership.id)
+                .join(
+                    User,
+                    User.id == OrganisationMembership.user_id,
+                )
+                .join(
+                    Organisation,
+                    Organisation.id == OrganisationMembership.organisation_id,
+                )
+                .where(
+                    OrganisationMembership.id == membership_id,
+                    OrganisationMembership.is_active.is_(True),
+                    User.is_active.is_(True),
+                    Organisation.status == "ACTIVE",
+                )
+            )
+
+            return recipient is not None
+
+    except SQLAlchemyError:
+        logger.exception(
+            "Could not verify notification recipient access for membership %s.",
+            membership_id,
+        )
+        return False
+
+
 async def listen_for_notification_events() -> None:
-    """Forward Valkey notification events to connected WebSocket members."""
+    """Forward Valkey notification events to authorised WebSocket members."""
 
     async for event in notification_event_stream():
         try:
@@ -24,6 +65,14 @@ async def listen_for_notification_events() -> None:
 
             if not isinstance(notification, dict):
                 logger.warning("Invalid notification payload received.")
+                continue
+
+            if not has_active_notification_recipient(recipient_membership_id):
+                logger.info(
+                    "Skipping notification delivery to inactive or "
+                    "unauthorised membership %s.",
+                    recipient_membership_id,
+                )
                 continue
 
             await manager.send_to_member(

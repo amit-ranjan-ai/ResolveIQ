@@ -1,4 +1,4 @@
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -22,16 +22,16 @@ def client():
 
     User.__table__.create(bind=test_engine)
 
-    TestingSessionLocal = sessionmaker(
+    testing_session_local = sessionmaker(
         autocommit=False,
         autoflush=False,
         bind=test_engine,
     )
 
-    app.state.testing_session_local = TestingSessionLocal
+    app.state.testing_session_local = testing_session_local
 
     def override_get_db():
-        db = TestingSessionLocal()
+        db = testing_session_local()
         try:
             yield db
         finally:
@@ -44,12 +44,18 @@ def client():
             yield test_client
     finally:
         app.dependency_overrides.pop(get_db, None)
+
         if hasattr(app.state, "testing_session_local"):
             del app.state.testing_session_local
+
         test_engine.dispose()
 
 
-def create_test_user(client, email="test@example.com"):
+def create_test_user(
+    client,
+    email="test@example.com",
+    is_active=True,
+):
     db = client.app.state.testing_session_local()
 
     try:
@@ -58,7 +64,7 @@ def create_test_user(client, email="test@example.com"):
             full_name="Test User",
             email=email,
             password_hash="test-password-hash",
-            is_active=True,
+            is_active=is_active,
         )
 
         db.add(user)
@@ -123,6 +129,20 @@ def test_get_current_user_with_invalid_token(client):
     assert response.status_code == 401
 
 
+def test_get_current_user_with_inactive_account(client):
+    user_id = create_test_user(
+        client,
+        is_active=False,
+    )
+
+    response = client.get(
+        "/api/v1/users/me",
+        headers=get_auth_headers(user_id),
+    )
+
+    assert response.status_code == 401
+
+
 def test_update_current_user_profile(client):
     user_id = create_test_user(client)
 
@@ -147,3 +167,107 @@ def test_update_current_user_without_token(client):
     )
 
     assert response.status_code == 401
+
+
+def test_update_current_user_with_inactive_account(client):
+    user_id = create_test_user(
+        client,
+        is_active=False,
+    )
+
+    response = client.patch(
+        "/api/v1/users/me",
+        headers=get_auth_headers(user_id),
+        json={
+            "full_name": "Updated Test User",
+        },
+    )
+
+    assert response.status_code == 401
+
+    db = client.app.state.testing_session_local()
+
+    try:
+        user = db.get(User, UUID(user_id))
+        assert user.full_name == "Test User"
+    finally:
+        db.close()
+
+
+@pytest.mark.parametrize(
+    "full_name",
+    [
+        "",
+        "A",
+        " ",
+        "   ",
+        " A ",
+    ],
+)
+def test_update_current_user_rejects_invalid_full_name(
+    client,
+    full_name,
+):
+    user_id = create_test_user(client)
+
+    response = client.patch(
+        "/api/v1/users/me",
+        headers=get_auth_headers(user_id),
+        json={
+            "full_name": full_name,
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_update_current_user_rejects_missing_full_name(client):
+    user_id = create_test_user(client)
+
+    response = client.patch(
+        "/api/v1/users/me",
+        headers=get_auth_headers(user_id),
+        json={},
+    )
+
+    assert response.status_code == 422
+
+
+def test_update_current_user_trims_full_name(client):
+    user_id = create_test_user(client)
+
+    response = client.patch(
+        "/api/v1/users/me",
+        headers=get_auth_headers(user_id),
+        json={
+            "full_name": "  Updated Test User  ",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["full_name"] == "Updated Test User"
+
+
+def test_update_current_user_does_not_change_email_or_status(client):
+    user_id = create_test_user(client)
+
+    response = client.patch(
+        "/api/v1/users/me",
+        headers=get_auth_headers(user_id),
+        json={
+            "full_name": "Updated Test User",
+        },
+    )
+
+    assert response.status_code == 200
+
+    db = client.app.state.testing_session_local()
+
+    try:
+        user = db.get(User, UUID(user_id))
+
+        assert user.full_name == "Updated Test User"
+        assert user.email == "test@example.com"
+        assert user.is_active is True
+    finally:
+        db.close()

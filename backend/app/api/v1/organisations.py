@@ -19,8 +19,10 @@ from app.schemas.organisation import (
     OrganisationUpdate,
 )
 from app.schemas.organisation_membership import (
+    OrganisationMemberListResponse,
     OrganisationMembershipCreate,
     OrganisationMembershipResponse,
+    OrganisationMembershipUpdate,
 )
 from app.schemas.user import OrganisationUserCreate, UserResponse
 
@@ -28,6 +30,32 @@ router = APIRouter(
     prefix="/organisations",
     tags=["Organisations"],
 )
+
+
+def get_active_organisation(
+    organisation_id: UUID,
+    db: Session,
+) -> Organisation:
+    """Return an active organisation or reject access-changing operations."""
+
+    organisation = db.get(Organisation, organisation_id)
+
+    if organisation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Organisation not found.",
+        )
+
+    if organisation.status != "ACTIVE":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Users and memberships cannot be created or reactivated "
+                "for an inactive or suspended organisation."
+            ),
+        )
+
+    return organisation
 
 
 @router.get(
@@ -64,6 +92,7 @@ def get_my_organisation_membership(
     response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
     responses={
+        400: {"description": "Organisation is inactive or suspended."},
         403: {"description": "Insufficient organisation permissions."},
         404: {"description": "Organisation not found."},
         409: {"description": "Email address is already registered."},
@@ -78,13 +107,7 @@ def create_organisation_user(
     ],
     db: Annotated[Session, Depends(get_db)],
 ):
-    organisation = db.get(Organisation, organisation_id)
-
-    if organisation is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Organisation not found.",
-        )
+    get_active_organisation(organisation_id, db)
 
     if user_data.role == "OWNER" and current_membership.role != "OWNER":
         raise HTTPException(
@@ -142,6 +165,7 @@ def create_organisation_user(
     response_model=OrganisationMembershipResponse,
     status_code=status.HTTP_201_CREATED,
     responses={
+        400: {"description": "Organisation is inactive or suspended."},
         403: {"description": "Insufficient organisation permissions."},
         404: {"description": "Organisation or user not found."},
         409: {"description": "Membership already exists."},
@@ -156,13 +180,7 @@ def create_organisation_membership(
     ],
     db: Annotated[Session, Depends(get_db)],
 ):
-    organisation = db.get(Organisation, organisation_id)
-
-    if organisation is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Organisation not found.",
-        )
+    get_active_organisation(organisation_id, db)
 
     if membership_data.role == "OWNER" and current_membership.role != "OWNER":
         raise HTTPException(
@@ -236,7 +254,7 @@ def create_organisation_membership(
 
 @router.get(
     "/{organisation_id}/members",
-    response_model=list[OrganisationMembershipResponse],
+    response_model=list[OrganisationMemberListResponse],
     responses={
         403: {"description": "Insufficient organisation permissions."},
         404: {"description": "Organisation not found."},
@@ -259,14 +277,151 @@ def get_organisation_members(
         )
 
     statement = (
-        select(OrganisationMembership)
+        select(
+            OrganisationMembership,
+            User.full_name,
+            User.email,
+            User.is_active,
+        )
+        .join(User, User.id == OrganisationMembership.user_id)
         .where(
             OrganisationMembership.organisation_id == organisation_id,
         )
         .order_by(OrganisationMembership.created_at.desc())
     )
 
-    return db.scalars(statement).all()
+    rows = db.execute(statement).all()
+
+    return [
+        {
+            "id": membership.id,
+            "organisation_id": membership.organisation_id,
+            "user_id": membership.user_id,
+            "full_name": full_name,
+            "email": email,
+            "user_is_active": user_is_active,
+            "role": membership.role,
+            "is_active": membership.is_active,
+            "created_at": membership.created_at,
+            "updated_at": membership.updated_at,
+        }
+        for membership, full_name, email, user_is_active in rows
+    ]
+
+
+@router.patch(
+    "/{organisation_id}/members/{membership_id}",
+    response_model=OrganisationMembershipResponse,
+    responses={
+        400: {"description": "Organisation is inactive or suspended."},
+        403: {"description": "Insufficient organisation permissions."},
+        404: {"description": "Membership not found."},
+        409: {"description": "The last active OWNER cannot be removed."},
+    },
+)
+def update_organisation_membership(
+    organisation_id: UUID,
+    membership_id: UUID,
+    membership_data: OrganisationMembershipUpdate,
+    current_membership: Annotated[
+        OrganisationMembership,
+        Depends(require_organisation_roles("OWNER", "ADMIN")),
+    ],
+    db: Annotated[Session, Depends(get_db)],
+):
+    membership = db.scalar(
+        select(OrganisationMembership).where(
+            OrganisationMembership.id == membership_id,
+            OrganisationMembership.organisation_id == organisation_id,
+        )
+    )
+
+    if membership is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Organisation membership not found.",
+        )
+
+    if membership.role == "OWNER" and current_membership.role != "OWNER":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only an OWNER can modify another OWNER's membership.",
+        )
+
+    update_data = membership_data.model_dump(exclude_unset=True)
+
+    if any(value is None for value in update_data.values()):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Updated fields cannot be null.",
+        )
+
+    user = db.get(User, membership.user_id)
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Membership user not found.",
+        )
+
+    new_role = update_data.get("role", membership.role)
+    new_active = update_data.get("is_active", membership.is_active)
+
+    if new_role == "OWNER" and current_membership.role != "OWNER":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only an OWNER can grant the OWNER role.",
+        )
+
+    is_role_change = new_role != membership.role
+    is_reactivation = not membership.is_active and new_active
+
+    if is_role_change or is_reactivation:
+        get_active_organisation(organisation_id, db)
+
+    if (
+        membership.role == "OWNER"
+        and membership.is_active
+        and user.is_active
+        and (new_role != "OWNER" or not new_active)
+    ):
+        active_owner_count = (
+            db.scalar(
+                select(func.count(OrganisationMembership.id))
+                .join(User, User.id == OrganisationMembership.user_id)
+                .where(
+                    OrganisationMembership.organisation_id == organisation_id,
+                    OrganisationMembership.role == "OWNER",
+                    OrganisationMembership.is_active.is_(True),
+                    User.is_active.is_(True),
+                )
+            )
+            or 0
+        )
+
+        if active_owner_count <= 1:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=("The last active OWNER cannot be demoted or deactivated."),
+            )
+
+    if "role" in update_data:
+        membership.role = new_role
+
+    if "is_active" in update_data:
+        membership.is_active = new_active
+
+    try:
+        db.commit()
+        db.refresh(membership)
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Could not update organisation membership.",
+        ) from error
+
+    return membership
 
 
 @router.get(

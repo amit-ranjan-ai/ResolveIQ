@@ -6,12 +6,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.notification import Notification
+from app.models.organisation import Organisation
 from app.models.organisation_membership import OrganisationMembership
 from app.models.team import Team
 from app.models.team_membership import TeamMembership
 from app.models.ticket import Ticket
 from app.models.ticket_escalation import TicketEscalation
 from app.models.ticket_sla import TicketSLA
+from app.models.user import User
 from app.schemas.notification import NotificationResponse
 from app.services.notification import create_notification
 from app.services.sla_monitoring import monitor_ticket_sla
@@ -38,11 +40,17 @@ def get_escalation_recipient(
 
         if team is not None and team.team_lead_membership_id is not None:
             team_lead = db.scalar(
-                select(OrganisationMembership).where(
+                select(OrganisationMembership)
+                .join(
+                    User,
+                    User.id == OrganisationMembership.user_id,
+                )
+                .where(
                     OrganisationMembership.id == team.team_lead_membership_id,
                     OrganisationMembership.organisation_id == ticket.organisation_id,
                     OrganisationMembership.is_active.is_(True),
                     OrganisationMembership.role.in_(("OWNER", "ADMIN", "AGENT")),
+                    User.is_active.is_(True),
                 )
             )
 
@@ -61,11 +69,17 @@ def get_escalation_recipient(
     # 2. Try the assigned agent.
     if ticket.assigned_agent_membership_id is not None:
         assigned_agent = db.scalar(
-            select(OrganisationMembership).where(
+            select(OrganisationMembership)
+            .join(
+                User,
+                User.id == OrganisationMembership.user_id,
+            )
+            .where(
                 OrganisationMembership.id == ticket.assigned_agent_membership_id,
                 OrganisationMembership.organisation_id == ticket.organisation_id,
                 OrganisationMembership.is_active.is_(True),
                 OrganisationMembership.role == "AGENT",
+                User.is_active.is_(True),
             )
         )
 
@@ -76,10 +90,15 @@ def get_escalation_recipient(
     for role in ("OWNER", "ADMIN"):
         administrator = db.scalar(
             select(OrganisationMembership)
+            .join(
+                User,
+                User.id == OrganisationMembership.user_id,
+            )
             .where(
                 OrganisationMembership.organisation_id == ticket.organisation_id,
                 OrganisationMembership.is_active.is_(True),
                 OrganisationMembership.role == role,
+                User.is_active.is_(True),
             )
             .order_by(OrganisationMembership.created_at.asc())
         )
@@ -205,7 +224,9 @@ def create_ticket_escalations(
 
                 db.flush()
 
-            if created_notifications is not None:
+            # Preferences may suppress the notification while the
+            # underlying SLA escalation record is still created.
+            if created_notifications is not None and notification is not None:
                 created_notifications.append(notification)
 
             created_count += 1
@@ -236,11 +257,17 @@ def process_sla_escalations(
         current_time = datetime.now(UTC)
 
     ticket_records = db.execute(
-        select(Ticket, TicketSLA).join(
+        select(Ticket, TicketSLA)
+        .join(
             TicketSLA,
             (TicketSLA.ticket_id == Ticket.id)
             & (TicketSLA.organisation_id == Ticket.organisation_id),
         )
+        .join(
+            Organisation,
+            Organisation.id == Ticket.organisation_id,
+        )
+        .where(Organisation.status == "ACTIVE")
     ).all()
 
     total_created = 0
@@ -275,7 +302,7 @@ def process_sla_escalations(
             ).model_dump(mode="json")
 
             publish_notification_event(
-                recipient_membership_id=(notification.recipient_membership_id),
+                recipient_membership_id=notification.recipient_membership_id,
                 notification_payload=notification_payload,
             )
 
