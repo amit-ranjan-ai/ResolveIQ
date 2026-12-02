@@ -1,3 +1,4 @@
+
 # Environment secrets
 .env
 .env.*
@@ -25,5 +26,8 @@ Thumbs.db
 
 # Logs
 *.log
-# Local backup files
+
+# Local backups and security audit archives
 /backups/
+/resolveiq-security-audit.zip
+
