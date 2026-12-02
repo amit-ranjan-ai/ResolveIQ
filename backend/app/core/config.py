@@ -25,6 +25,12 @@ class Settings(BaseSettings):
 
     VALKEY_URL: str = "valkey://127.0.0.1:6379/0"
 
+    LOGIN_RATE_LIMIT_REQUESTS: PositiveInt = 20
+    LOGIN_RATE_LIMIT_WINDOW_SECONDS: PositiveInt = 60
+    LOGIN_FAILURE_LIMIT: PositiveInt = 5
+    LOGIN_FAILURE_WINDOW_SECONDS: PositiveInt = 900
+    LOGIN_COOLDOWN_SECONDS: PositiveInt = 900
+
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "llama3.2"
     OLLAMA_TIMEOUT_SECONDS: int = 60
