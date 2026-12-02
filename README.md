@@ -1,149 +1,195 @@
 # ResolveIQ
 
-**AI-Assisted IT Support and Operations Management Platform**
+<p align="center">
+  <strong>AI-ASSISTED IT SUPPORT & OPERATIONS MANAGEMENT</strong>
+</p>
 
-ResolveIQ is a company-focused IT support and operations management platform designed to help organisations manage support tickets, coordinate teams, monitor Service Level Agreements (SLAs), maintain internal knowledge, and improve support workflows.
+<p align="center">
+  An organisation-focused platform for intelligent ticket management, operational visibility, team collaboration, and AI-assisted IT support.
+</p>
 
-Built with **React, TypeScript, Python, FastAPI, and PostgreSQL**, ResolveIQ brings essential IT support operations into one centralised application.
+<p align="center">
+  <a href="https://resolve-iq-tau.vercel.app/"><strong>Live Application</strong></a> ·
+  <a href="https://resolveiq-backend-m0lc.onrender.com/docs"><strong>API Documentation</strong></a> ·
+  <a href="https://github.com/amit-ranjan-ai/ResolveIQ"><strong>Source Code</strong></a>
+</p>
 
-> **Project Status:** Active Development
+<p align="center">
+  <img src="https://img.shields.io/badge/Status-Active%20Development-blue?style=for-the-badge" alt="Project Status"/>
+  <img src="https://img.shields.io/badge/Architecture-Modular%20Monolith-6366F1?style=for-the-badge" alt="Architecture"/>
+  <img src="https://img.shields.io/badge/AI-Assisted-8B5CF6?style=for-the-badge" alt="AI Assisted"/>
+</p>
 
----
-
-## Table of Contents
-
-- [Overview](#overview)
-- [Key Features](#key-features)
-- [Technology Stack](#technology-stack)
-- [Architecture](#architecture)
-- [Project Structure](#project-structure)
-- [Getting Started](#getting-started)
-- [Backend Setup](#backend-setup)
-- [Frontend Setup](#frontend-setup)
-- [Environment Configuration](#environment-configuration)
-- [Running the Application](#running-the-application)
-- [API Documentation](#api-documentation)
-- [Testing and Code Quality](#testing-and-code-quality)
-- [Deployment](#deployment)
-- [Development Roadmap](#development-roadmap)
-- [Security](#security)
-- [Contributing](#contributing)
-- [Author](#author)
+<p align="center">
+  <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React"/>
+  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript"/>
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python"/>
+  <img src="https://img.shields.io/badge/FastAPI-0.165-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI"/>
+  <img src="https://img.shields.io/badge/PostgreSQL-18-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL"/>
+  <img src="https://img.shields.io/badge/Tailwind%20CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS"/>
+</p>
 
 ---
 
 ## Overview
 
-IT support teams need a reliable way to track incidents, manage requests, coordinate agents, and monitor service performance.
+**ResolveIQ** is an AI-assisted IT support and operations management platform designed to bring essential IT service workflows into one centralised application.
 
-ResolveIQ provides a centralised platform for these activities through organisation-based access control, ticket management, SLA monitoring, knowledge management, and AI-assisted support.
+It helps organisations manage support tickets, coordinate teams, enforce role-based access, monitor Service Level Agreements (SLAs), maintain internal knowledge, and improve support workflows through AI-assisted capabilities.
 
-The project is built around four main objectives:
+Built with a modern React and FastAPI architecture, ResolveIQ combines structured backend services with a responsive frontend, real-time notifications, and locally hosted AI workflows.
 
-1. **Efficient Support Management** — organise and manage IT support tickets throughout their lifecycle.
-2. **Team Collaboration** — support organisation-based roles, teams, and ticket assignments.
-3. **Operational Visibility** — monitor ticket activity and service-level performance.
-4. **Knowledge-Assisted Support** — make internal troubleshooting information accessible through knowledge articles and an assistant.
+The platform is designed around a simple principle:
 
-## Key Features
+> **Make IT support more organised, measurable, and intelligent.**
 
-### 1. Authentication and Access Control
+---
 
-- User authentication using JWT.
-- Organisation-based membership.
-- Role-based access control.
-- Support for OWNER, ADMIN, AGENT, and REQUESTER roles.
-- User profile retrieval and updates.
-- Organisation-aware resource access restrictions.
-- Owner-controlled organisation user management.
+## Product Capabilities
 
-### 2. Ticket Management
+| Capability | Description |
+|---|---|
+| 🎫 Ticket Management | Manage incidents, requests, priorities, assignments, and ticket lifecycles. |
+| 🏢 Organisation Management | Manage organisation memberships, roles, users, and teams. |
+| ⏱️ SLA Monitoring | Track response deadlines, resolution targets, and SLA compliance. |
+| 📚 Knowledge Base | Maintain searchable internal troubleshooting documentation. |
+| 🤖 AI-Assisted Support | Generate ticket classifications and suggested responses. |
+| 🔔 Real-Time Notifications | Deliver ticket and SLA notifications through WebSockets. |
+| 🔎 Global Search | Search supported organisation resources from one interface. |
+| 📊 Operational Dashboard | Monitor ticket activity and service-level performance. |
 
-- Create and manage support tickets.
-- Unique ticket identification.
+---
+
+## Features
+
+### 🎫 Intelligent Ticket Management
+
+A structured ticket lifecycle designed for IT support operations.
+
+- Unique ticket identifiers (`RIQ-XXXXXXXX`).
 - Four priority levels: P1, P2, P3, and P4.
-- Priority determination based on impact and urgency.
-- Assign tickets to teams and agents.
+- Impact and urgency-based priority determination.
+- Team and agent assignment.
 - Ticket status management.
-- Public comments and internal notes.
+- Public comments and private internal notes.
 - Ticket activity history.
 - File attachment upload and download.
 - Organisation-scoped ticket access.
-- Ticket lifecycle management, including reopening and resolution.
+- Ticket reopening and resolution workflows.
 
-### 3. Organisation and Team Management
+**Supported statuses**
 
-- Organisation management.
-- Organisation membership management.
-- Team creation and retrieval.
-- Team updates.
-- Team membership management.
+`Open` · `Assigned` · `In Progress` · `Pending` · `Resolved` · `Closed` · `Reopened`
+
+### 🏢 Organisation & Access Management
+
+Organisation-aware application access with role-based permissions.
+
+- JWT authentication.
+- Organisation-based memberships.
+- OWNER, ADMIN, AGENT, and REQUESTER roles.
+- Owner-controlled user management.
+- Team creation and membership management.
 - Team lead assignment.
-- Organisation-specific membership and access rules.
-- Active and inactive organisation handling.
+- Organisation status management.
+- Protected resources and access validation.
 
-### 4. SLA Management
+### ⏱️ SLA Management
 
-- SLA policies.
-- Ticket SLA tracking.
-- Response and resolution deadlines.
-- Response and resolution compliance.
-- SLA status summaries.
-- On-track, at-risk, breached, and met status information.
+Monitor service performance through priority-based response and resolution targets.
+
+| Priority | Response Target | Resolution Target |
+|---|---:|---:|
+| P1 | 15 minutes | 4 hours |
+| P2 | 30 minutes | 8 hours |
+| P3 | 4 hours | 24 hours |
+| P4 | 8 hours | 72 hours |
+
+- Response and resolution deadline tracking.
+- SLA compliance monitoring.
+- At-risk and breached status tracking.
 - SLA escalation processing.
-- Organisation-level SLA dashboard metrics.
+- Organisation-level SLA metrics.
+- Notification support for SLA events.
 
-### 5. Knowledge Base
+### 📚 Knowledge Management
+
+A centralised knowledge base for internal IT support documentation.
 
 - Create and manage knowledge articles.
-- Search knowledge articles.
+- Search published knowledge.
 - Publish and archive articles.
-- Restore archived articles.
+- Restore archived content.
 - Organisation-specific knowledge management.
-- Access to published knowledge content.
+- Knowledge retrieval for assistant responses.
 
-### 6. Global Search
+### 🤖 AI-Assisted Support
 
-- Search across supported organisation resources.
-- Search tickets, users, and knowledge articles.
-- Group search results by resource type.
-- Organisation-aware search access restrictions.
-- Frontend search interaction and keyboard shortcuts.
+AI capabilities designed to assist support agents rather than replace human decision-making.
 
-### 7. AI-Assisted Support
+**Implemented capabilities**
 
-- Knowledge article-based assistant responses.
+- AI-assisted ticket classification.
+- AI-generated reply suggestions.
+- Knowledge-based assistant responses.
 - Retrieval of relevant published knowledge articles.
-- Relevant knowledge sources in assistant responses.
-- Built-in troubleshooting guidance when relevant articles are unavailable.
-- Human review indication.
+- Contextual troubleshooting guidance.
+- Relevant knowledge source references.
+- Human-review indication.
 
-**Current implementation:** The assistant currently uses knowledge retrieval and built-in troubleshooting guidance. It is not yet a fully generative LLM-based conversational assistant.
+**AI technology**
 
-### 8. Notifications and Real-Time Updates
+- Ollama for local LLM inference.
+- Llama 3.2 for supported language-model workflows.
+- Scikit-learn for machine learning capabilities.
+
+> AI-generated suggestions are intended for human review. Ticket replies are not automatically sent to customers.
+
+### 🔔 Real-Time Notification System
+
+A notification architecture built around event distribution and authenticated WebSocket connections.
+
+**Supported notification events**
+
+- `TICKET_ASSIGNED`
+- `TICKET_STATUS_CHANGED`
+- `TICKET_COMMENT_ADDED`
+- `SLA_AT_RISK`
+- `SLA_BREACHED`
+
+**Implementation highlights**
 
 - Notification management APIs.
-- Notification preferences.
-- Ticket assignment notifications.
-- Ticket status change notifications.
-- Ticket comment notifications.
-- SLA-related notification support.
-- Real-time notification delivery through WebSockets.
-- Valkey Pub/Sub-based notification event distribution.
-- Notification recipient eligibility and access validation.
+- User notification preferences.
+- Valkey Pub/Sub event distribution.
+- Authenticated WebSocket connections.
+- Organisation membership validation.
+- Notification recipient eligibility checks.
+- Real-time frontend notification updates.
 
-**Architecture:** Backend notification events are published through Valkey Pub/Sub. The WebSocket listener distributes eligible notifications to connected organisation members.
+### 🔎 Global Search
 
-### 9. Dashboard and Reporting
+A centralised search experience for supported organisation resources.
+
+- Ticket search.
+- User search.
+- Knowledge article search.
+- Grouped search results.
+- Organisation-aware access restrictions.
+- Keyboard shortcut support through `Ctrl + K`.
+
+### 📊 Dashboard & Reporting
+
+An operational overview of support activity.
 
 - Organisation selection.
-- Ticket-related SLA metrics.
-- Response compliance information.
-- Resolution compliance information.
+- SLA response compliance.
+- SLA resolution compliance.
 - SLA status breakdowns.
 - Dashboard visualisations.
+- Notification visibility.
 
-**Development note:** Some dashboard content, reports, analytics, and management screens still use static or placeholder content and require further integration with real backend data.
+*Some dashboard, reporting, analytics, and management screens are still undergoing backend integration.*
 
 ---
 
@@ -151,93 +197,88 @@ The project is built around four main objectives:
 
 ### Frontend
 
-| Technology | Purpose |
+| Technology | Implementation |
 |---|---|
-| React 19 | User interface |
-| TypeScript | Type-safe application development |
-| Vite 8 | Development server and build tool |
-| Tailwind CSS 4 | Styling |
-| shadcn/ui and Base UI | UI components |
-| React Router 7 | Application routing |
+| React 19 | Component-based UI |
+| TypeScript | Static typing |
+| Vite 8 | Development and production builds |
+| Tailwind CSS 4 | Utility-first styling |
+| shadcn/ui & Base UI | Interface components |
+| React Router 7 | Routing |
 | TanStack Query | Server-state management |
-| TanStack Table | Data table functionality |
-| Axios | HTTP requests |
-| Recharts | Charts and data visualisation |
+| TanStack Table | Data tables |
+| Axios | API communication |
+| Recharts | Data visualisation |
 | React Hook Form | Form management |
 | Zod | Schema validation |
-| Lucide React | Icons |
 | Motion | UI animations |
-| Oxlint | Frontend linting |
+| Lucide React | Icons |
+| Oxlint | Code quality |
 
-### Backend
+### Backend & Infrastructure
 
-| Technology | Purpose |
+| Technology | Implementation |
 |---|---|
-| Python 3.12 | Backend programming language |
-| FastAPI | REST API framework |
-| SQLAlchemy 2 | ORM and database operations |
-| PostgreSQL | Relational database |
-| Psycopg 3 | PostgreSQL driver |
+| Python 3.12 | Backend language |
+| FastAPI | REST API |
+| SQLAlchemy 2 | ORM |
+| PostgreSQL 18 | Relational database |
+| Psycopg 3 | Database driver |
 | Alembic | Database migrations |
 | Pydantic 2 | Data validation |
-| Pydantic Settings | Environment configuration |
-| PyJWT | JWT authentication |
-| pwdlib with Argon2 | Password hashing |
-| Scikit-learn | Machine learning capabilities |
-| Valkey | Pub/Sub infrastructure |
-| Pytest | Backend testing |
+| PyJWT | Authentication |
+| Argon2 | Password hashing |
+| pgvector | Vector database extension |
+| Scikit-learn | Machine learning |
+| Valkey | Pub/Sub |
+| Ollama | Local AI inference |
+| Llama 3.2 | Language model |
+| Pytest | Automated testing |
 | Ruff | Python linting |
 
 ---
 
-## Architecture
+## System Architecture
 
-ResolveIQ follows a **Modular Monolith Architecture**.
+ResolveIQ follows a **Modular Monolith Architecture**, separating application responsibilities into structured backend modules while maintaining a unified deployment model.
 
-The frontend communicates with the FastAPI backend through REST APIs. The backend separates API routing, business logic, data validation, and database operations into dedicated modules.
+```mermaid
+flowchart TB
+    U[Users] --> FE[React + TypeScript Frontend]
 
-### High-Level Architecture
+    FE --> API[FastAPI REST API]
 
-```text
-                    ResolveIQ
-                        |
-             +----------+----------+
-             |                     |
-          Frontend               Backend
-       React + TypeScript         FastAPI
-             |                     |
-             |                 API Routes
-             |                     |
-             |                  Schemas
-             |                     |
-             |                  Services
-             |                     |
-             |                SQLAlchemy
-             |                     |
-             +---------------------+
-                        |
-                    PostgreSQL
+    API --> AUTH[Authentication & RBAC]
+    API --> SERVICES[Application Services]
 
-                Notification Events
-                        |
-                      Valkey
-                    Pub/Sub
-                        |
-                   WebSockets
-                        |
-                Connected Clients
+    SERVICES --> TICKET[Ticket Management]
+    SERVICES --> ORG[Organisation & Teams]
+    SERVICES --> SLA[SLA Management]
+    SERVICES --> KB[Knowledge Base]
+    SERVICES --> AI[AI-Assisted Services]
+
+    TICKET --> DB[(PostgreSQL)]
+    ORG --> DB
+    SLA --> DB
+    KB --> DB
+
+    AI --> ML[Scikit-learn]
+    AI --> LLM[Ollama / Llama 3.2]
+    AI --> VDB[(pgvector)]
+
+    SERVICES --> VALKEY[Valkey Pub/Sub]
+    VALKEY --> WS[WebSocket Listener]
+    WS --> FE
 ```
 
-### Application Flow
+### Architecture Principles
 
-1. Users interact with the React frontend.
-2. The frontend communicates with the backend using HTTP requests.
-3. FastAPI routes validate incoming requests and enforce access rules.
-4. Service modules handle application business logic.
-5. SQLAlchemy manages database operations.
-6. PostgreSQL stores application data.
-7. Valkey distributes notification events to the WebSocket listener.
-8. WebSocket connections deliver real-time notifications to eligible clients.
+- **Modularity:** Separate responsibilities across API, service, repository, and data layers.
+- **Organisation isolation:** Enforce organisation-aware resource access.
+- **Security:** Apply authentication and role-based authorisation.
+- **Maintainability:** Keep business logic separate from API routing.
+- **Extensibility:** Support additional AI and IT operations capabilities.
+- **Real-time communication:** Distribute eligible notification events through Valkey and WebSockets.
 
 ---
 
@@ -264,8 +305,7 @@ ResolveIQ/
 │   ├── tests/
 │   ├── .env.example
 │   ├── alembic.ini
-│   ├── requirements.txt
-│   └── pytest.ini
+│   └── requirements.txt
 │
 ├── frontend/
 │   ├── public/
@@ -278,186 +318,108 @@ ResolveIQ/
 │   │
 │   ├── package.json
 │   ├── package-lock.json
-│   ├── vite.config.ts
-│   └── ...
+│   └── vite.config.ts
 │
 └── README.md
 ```
-
-The structure will evolve as new application modules and features are introduced.
 
 ---
 
 ## Getting Started
 
-Follow these instructions to run ResolveIQ locally on Windows.
-
 ### Prerequisites
-
-Install the following:
 
 - Git
 - Python 3.12
 - Node.js and npm
 - PostgreSQL
 - Valkey
-- A terminal such as Windows CMD or PowerShell
+- Ollama (for local AI functionality)
 
-Valkey is required for the notification Pub/Sub functionality.
-
-### Clone the Repository
+### Clone Repository
 
 ```cmd
 git clone https://github.com/amit-ranjan-ai/ResolveIQ.git
 cd ResolveIQ
 ```
 
----
+### Backend Setup
 
-## Backend Setup
-
-All backend commands below should be executed from:
-
-```text
-ResolveIQ/backend
-```
-
-### 1. Create a Virtual Environment
+Execute these commands from the repository root:
 
 ```cmd
 cd backend
+
 python -m venv .venv
-```
 
-### 2. Activate the Virtual Environment
-
-```cmd
 .venv\Scripts\activate
-```
 
-### 3. Install Backend Dependencies
-
-```cmd
 python -m pip install -r requirements.txt
-```
 
-### 4. Configure Environment Variables
-
-Create your local environment file:
-
-```cmd
 copy .env.example .env
 ```
 
-Edit `backend/.env` and provide the correct PostgreSQL credentials and other required configuration values.
+Configure your PostgreSQL credentials and required environment variables in `backend/.env`.
 
-### 5. Configure PostgreSQL
-
-Create a PostgreSQL database and application role, then configure the credentials in `.env`.
-
-The database name, username, and password must match your environment configuration.
-
-### 6. Run Database Migrations
+Run database migrations:
 
 ```cmd
 alembic upgrade head
 ```
 
-This applies all database migrations.
-
-### 7. Start the Backend Server
+Start the backend:
 
 ```cmd
 python -m uvicorn app.main:app --reload
 ```
 
-The backend will be available at:
+Backend:
 
-```text
-http://127.0.0.1:8000
-```
+`http://127.0.0.1:8000`
 
----
+### Frontend Setup
 
-## Frontend Setup
-
-Open a separate terminal.
-
-All frontend commands should be executed from:
-
-```text
-ResolveIQ/frontend
-```
-
-### 1. Navigate to Frontend
+Open another terminal:
 
 ```cmd
 cd frontend
-```
 
-### 2. Install Dependencies
-
-```cmd
 npm install
 ```
 
-### 3. Configure the API Base URL
-
-Create or update the frontend environment file as required by your local configuration.
-
-Example:
+Configure the frontend API URL in the appropriate environment file:
 
 ```env
 VITE_API_BASE_URL=http://localhost:8000/api/v1
 ```
 
-### 4. Start the Development Server
+Start the frontend:
 
 ```cmd
 npm run dev
 ```
 
-Vite will display the local frontend URL in the terminal.
-
-### 5. Create a Production Build
+Create a production build:
 
 ```cmd
 npm run build
 ```
 
-### 6. Preview the Production Build
+### Infrastructure
 
-```cmd
-npm run preview
-```
+Ensure PostgreSQL and Valkey are running.
+
+For local AI functionality, install Ollama and configure the required Llama 3.2 model.
 
 ---
 
 ## Environment Configuration
 
-The backend uses environment variables to configure database connectivity, authentication, and infrastructure.
+Backend environment template:
 
-The template is located at:
+`backend/.env.example`
 
-```text
-backend/.env.example
-```
-
-### Available Environment Variables
-
-| Variable | Description |
-|---|---|
-| DB_HOST | PostgreSQL host |
-| DB_PORT | PostgreSQL port |
-| DB_NAME | PostgreSQL database name |
-| DB_USER | PostgreSQL username |
-| DB_PASSWORD | PostgreSQL password |
-| JWT_SECRET_KEY | Secret used for JWT signing |
-| JWT_ALGORITHM | JWT signing algorithm |
-| ACCESS_TOKEN_EXPIRE_MINUTES | Access token expiration time |
-| VALKEY_URL | Valkey connection URL |
-
-### Example Configuration
+Example configuration:
 
 ```env
 DB_HOST=localhost
@@ -473,61 +435,33 @@ ACCESS_TOKEN_EXPIRE_MINUTES=30
 VALKEY_URL=valkey://127.0.0.1:6379/0
 ```
 
-Generate a secure JWT secret using:
+Generate a secure JWT secret:
 
 ```cmd
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-Use the generated value for `JWT_SECRET_KEY`.
+Configure additional AI and infrastructure settings according to the environment template.
 
-Never commit actual secrets or local `.env` files.
-
----
-
-## Running the Application
-
-For local development, run the backend and frontend in separate terminals. Ensure PostgreSQL and Valkey are available.
-
-| Component | Command | Default URL |
-|---|---|---|
-| Backend | `python -m uvicorn app.main:app --reload` | http://127.0.0.1:8000 |
-| Frontend | `npm run dev` | Vite terminal URL |
-| Swagger UI | Browser | http://127.0.0.1:8000/docs |
-| ReDoc | Browser | http://127.0.0.1:8000/redoc |
-
-The frontend requires the appropriate API base URL configuration to communicate with the backend.
+**Never commit credentials, secrets, or local `.env` files.**
 
 ---
 
-## API Documentation
+## Testing & Code Quality
 
-ResolveIQ uses FastAPI to provide interactive API documentation.
-
-When the backend is running locally:
-
-- **Swagger UI:** http://127.0.0.1:8000/docs
-- **ReDoc:** http://127.0.0.1:8000/redoc
-
-The application API is organised under the `/api/v1` prefix.
-
----
-
-## Testing and Code Quality
-
-ResolveIQ includes automated backend tests and frontend build and lint checks.
+Quality and reliability are maintained through automated tests and static analysis.
 
 ### Backend Tests
-
-Run from the backend directory:
 
 ```cmd
 python -m pytest -q
 ```
 
-### Backend Linting
+<p align="center">
+  <img src="https://img.shields.io/badge/Backend%20Tests-372%20Passed-success?style=for-the-badge&logo=pytest" alt="372 Backend Tests Passed"/>
+</p>
 
-Run from the backend directory:
+### Backend Linting
 
 ```cmd
 python -m ruff check .
@@ -535,105 +469,98 @@ python -m ruff check .
 
 ### Frontend Linting
 
-Run from the frontend directory:
-
 ```cmd
 npm run lint
 ```
 
 ### Frontend Production Build
 
-Run from the frontend directory:
-
 ```cmd
 npm run build
 ```
 
-Run the relevant checks after making significant changes to the application.
+*372 passing backend tests represents the latest recorded development milestone, not a permanent test count.*
 
 ---
 
 ## Deployment
 
-ResolveIQ currently has deployed frontend and backend applications.
-
-| Component | Deployment |
+| Service | URL |
 |---|---|
-| Frontend | https://resolve-iq-tau.vercel.app/ |
-| Backend | https://resolveiq-backend-m0lc.onrender.com |
-| API Documentation | https://resolveiq-backend-m0lc.onrender.com/docs |
+| **Live Frontend** | https://resolve-iq-tau.vercel.app/ |
+| **Backend API** | https://resolveiq-backend-m0lc.onrender.com |
+| **Swagger Documentation** | https://resolveiq-backend-m0lc.onrender.com/docs |
 
-Deployment configuration and availability may change as development continues.
+**Deployment Platforms**
 
----
+- Vercel — Frontend hosting.
+- Render — Backend hosting.
+- PostgreSQL — Application database.
 
-## Development Roadmap
-
-ResolveIQ is actively evolving. The following roadmap identifies areas for improvement and future development.
-
-### Current Development Priorities
-
-- Complete frontend integration for organisation and team management.
-- Improve functional user management workflows.
-- Connect reports and analytics to real backend data.
-- Improve dashboard operational insights.
-- Expand notification preference and delivery workflows.
-- Improve frontend loading, error, and empty states.
-- Expand integration and security testing.
-- Improve assistant response quality and conversation handling.
-
-### Planned Enhancements
-
-- Persistent assistant conversations and follow-up context.
-- More advanced knowledge retrieval.
-- LLM-based conversational assistance.
-- AI-assisted ticket classification.
-- Intelligent priority recommendations.
-- Intelligent ticket assignment recommendations.
-- Advanced analytics and reporting.
-- Additional IT operations automation.
-- Expanded AI-assisted troubleshooting.
-
-These items are planned enhancements and should not be interpreted as completed functionality.
+Deployment availability and configuration may change during development.
 
 ---
 
 ## Security
 
-Security is an important part of ResolveIQ.
-
-Current security-related implementation includes:
+Security is integrated into the application architecture.
 
 - JWT-based authentication.
 - Argon2 password hashing.
 - Role-based access control.
-- Organisation-aware resource access.
-- Request validation through Pydantic.
-- Restricted access to internal ticket notes.
+- Organisation-scoped resource access.
+- Pydantic request validation.
+- Internal note access restrictions.
 - File attachment access controls.
-- Notification recipient eligibility checks.
-- WebSocket authentication and organisation membership validation.
-- Configurable JWT expiration and signing secret.
+- WebSocket authentication.
+- Organisation membership validation.
+- JWT required-claim validation.
+- Configurable token expiration.
 
-Security improvements and access-control reviews remain part of ongoing development.
+Security reviews and additional hardening remain ongoing development priorities.
 
-**Important:** Never commit `.env` files, credentials, JWT secrets, database passwords, or other sensitive configuration to the repository.
+---
+
+## Development Roadmap
+
+### Current Priorities
+
+- Complete organisation and team management frontend workflows.
+- Improve end-to-end user management.
+- Integrate reports and analytics with backend data.
+- Expand dashboard functionality.
+- Improve notification workflows.
+- Strengthen frontend error and loading states.
+- Expand integration and security testing.
+- Improve assistant conversation handling.
+
+### Planned Enhancements
+
+- Persistent AI assistant conversations.
+- Advanced knowledge retrieval.
+- Context-aware LLM conversations.
+- Intelligent priority recommendations.
+- Intelligent ticket assignment recommendations.
+- Advanced operational analytics.
+- Additional IT operations automation.
+
+*Roadmap items are planned enhancements and are not represented as completed features.*
 
 ---
 
 ## Contributing
 
-ResolveIQ is an actively developed project.
+ResolveIQ is actively developed.
 
-When contributing or extending the application:
+Contributions and improvements should follow these principles:
 
-1. Preserve existing functionality.
-2. Follow the existing modular project structure.
+1. Preserve existing application functionality.
+2. Follow the modular architecture.
 3. Maintain organisation-level data isolation.
-4. Apply appropriate authentication and authorisation.
-5. Add or update tests for changed functionality.
+4. Enforce authentication and authorisation.
+5. Add tests for new and modified functionality.
 6. Run backend and frontend quality checks.
-7. Update this README when features, setup instructions, or architecture change.
+7. Document meaningful architectural or functional changes.
 
 ---
 
@@ -641,9 +568,23 @@ When contributing or extending the application:
 
 **Amit Ranjan**
 
-- GitHub: https://github.com/amit-ranjan-ai
-- Project Repository: https://github.com/amit-ranjan-ai/ResolveIQ
+AI Engineer | Python Developer | Full Stack Developer
+
+<p>
+  <a href="https://github.com/amit-ranjan-ai">
+    <img src="https://img.shields.io/badge/GitHub-amit--ranjan--ai-181717?style=for-the-badge&logo=github" alt="GitHub"/>
+  </a>
+  <a href="https://github.com/amit-ranjan-ai/ResolveIQ">
+    <img src="https://img.shields.io/badge/Project-ResolveIQ-6366F1?style=for-the-badge&logo=github" alt="ResolveIQ Repository"/>
+  </a>
+</p>
 
 ---
 
-**ResolveIQ — Building smarter IT support and operations workflows.**
+<p align="center">
+  <strong>ResolveIQ</strong>
+  <br/>
+  Building intelligent, secure, and scalable IT support operations.
+  <br/><br/>
+  <sub>Designed and developed by Amit Ranjan</sub>
+</p>
