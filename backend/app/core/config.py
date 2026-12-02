@@ -23,7 +23,12 @@ class Settings(BaseSettings):
     UPLOAD_DIRECTORY: Path = Path("uploads")
     MAX_UPLOAD_SIZE: int = 10 * 1024 * 1024
 
+    # Existing Valkey connection for application features.
     VALKEY_URL: str = "valkey://127.0.0.1:6379/0"
+
+    # Optional dedicated Redis connection for login rate limiting.
+    # Falls back to VALKEY_URL when not configured.
+    LOGIN_RATE_LIMIT_REDIS_URL: str | None = None
 
     LOGIN_RATE_LIMIT_REQUESTS: PositiveInt = 20
     LOGIN_RATE_LIMIT_WINDOW_SECONDS: PositiveInt = 60

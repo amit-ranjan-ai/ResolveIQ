@@ -42,7 +42,7 @@ return {count, ttl}
 
 
 class LoginRateLimiterUnavailable(Exception):
-    """Raised when Valkey cannot enforce login protection."""
+    """Raised when Redis cannot enforce login protection."""
 
 
 class LoginRateLimitExceeded(Exception):
@@ -54,7 +54,7 @@ class LoginRateLimitExceeded(Exception):
 
 
 def _digest(value: str) -> str:
-    """Create a keyed digest without exposing raw identifiers in Valkey."""
+    """Create a keyed digest without exposing raw identifiers in Redis."""
 
     return hmac.new(
         settings.JWT_SECRET_KEY.encode("utf-8"),
@@ -77,12 +77,14 @@ def _failure_keys(client_ip: str, email: str) -> tuple[str, str]:
 
 
 class LoginRateLimiter:
-    """Valkey-backed, shared login protection for all backend workers."""
+    """Redis-backed, shared login protection for all backend workers."""
 
     def _get_client(self) -> Valkey:
+        redis_url = settings.LOGIN_RATE_LIMIT_REDIS_URL or settings.VALKEY_URL
+
         try:
             return Valkey.from_url(
-                settings.VALKEY_URL,
+                redis_url,
                 decode_responses=True,
                 socket_connect_timeout=2,
                 socket_timeout=2,
