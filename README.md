@@ -1,33 +1,25 @@
 # ResolveIQ
 
-\<p align="center">
-&#x20; \<strong>AI-ASSISTED IT SUPPORT & OPERATIONS MANAGEMENT\</strong>
-\</p>
+<p align="center">
 
-\<p align="center">
-&#x20; An organisation-focused platform for intelligent ticket management, operational visibility, team collaboration, and AI-assisted IT support.
-\</p>
+**AI-ASSISTED IT SUPPORT & OPERATIONS MANAGEMENT**
 
-\<p align="center">
-&#x20; \<a href="[https://resolve-iq-tau.vercel.app/](https://resolve-iq-tau.vercel.app/)">\<strong>Live Application\</strong>\</a> ·
-&#x20; \<a href="[https://resolveiq-backend-m0lc.onrender.com/docs](https://resolveiq-backend-m0lc.onrender.com/docs)">\<strong>API Documentation\</strong>\</a> ·
-&#x20; \<a href="[https://github.com/amit-ranjan-ai/ResolveIQ](https://github.com/amit-ranjan-ai/ResolveIQ)">\<strong>Source Code\</strong>\</a>
-\</p>
+An organisation-focused platform for intelligent ticket management, operational visibility, team collaboration, and AI-assisted IT support.
 
-\<p align="center">
-&#x20; \<img src="[https://img.shields.io/badge/Status-Active%20Development-blue?style=for-the-badge](https://img.shields.io/badge/Status-Active%20Development-blue?style=for-the-badge)" alt="Project Status"/>
-&#x20; \<img src="[https://img.shields.io/badge/Architecture-Modular%20Monolith-6366F1?style=for-the-badge](https://img.shields.io/badge/Architecture-Modular%20Monolith-6366F1?style=for-the-badge)" alt="Architecture"/>
-&#x20; \<img src="[https://img.shields.io/badge/AI-Assisted-8B5CF6?style=for-the-badge](https://img.shields.io/badge/AI-Assisted-8B5CF6?style=for-the-badge)" alt="AI Assisted"/>
-\</p>
+[**Live Application**](https://resolve-iq-tau.vercel.app/) · [**API Documentation**](https://resolveiq-backend-m0lc.onrender.com/docs) · [**Source Code**](https://github.com/amit-ranjan-ai/ResolveIQ)
 
-\<p align="center">
-&#x20; \<img src="[https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black](https://img.shields.io/badge/React-19-61DAFB?style=flat-square\&logo=react\&logoColor=black)" alt="React"/>
-&#x20; \<img src="[https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square\&logo=typescript\&logoColor=white)" alt="TypeScript"/>
-&#x20; \<img src="[https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square\&logo=python\&logoColor=white)" alt="Python"/>
-&#x20; \<img src="[https://img.shields.io/badge/FastAPI-0.165-009688?style=flat-square&logo=fastapi&logoColor=white](https://img.shields.io/badge/FastAPI-0.165-009688?style=flat-square\&logo=fastapi\&logoColor=white)" alt="FastAPI"/>
-&#x20; \<img src="[https://img.shields.io/badge/PostgreSQL-18-4169E1?style=flat-square&logo=postgresql&logoColor=white](https://img.shields.io/badge/PostgreSQL-18-4169E1?style=flat-square\&logo=postgresql\&logoColor=white)" alt="PostgreSQL"/>
-&#x20; \<img src="[https://img.shields.io/badge/Tailwind%20CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white](https://img.shields.io/badge/Tailwind%20CSS-4-06B6D4?style=flat-square\&logo=tailwindcss\&logoColor=white)" alt="Tailwind CSS"/>
-\</p>
+</p>
+
+![Project Status](https://img.shields.io/badge/Status-Active%20Development-blue?style=for-the-badge)
+![Architecture](https://img.shields.io/badge/Architecture-Modular%20Monolith-6366F1?style=for-the-badge)
+![AI Assisted](https://img.shields.io/badge/AI-Assisted-8B5CF6?style=for-the-badge)
+
+![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688?style=flat-square&logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 
 ---
 
@@ -47,22 +39,22 @@ The platform is designed around a simple principle:
 
 ## Product Capabilities
 
-| Capability                 | Description                                                                               |
-| -------------------------- | ----------------------------------------------------------------------------------------- |
-| 🎫 Ticket Management       | Manage incidents, requests, priorities, assignments, and ticket lifecycles.               |
-| 🏢 Organisation Management | Manage organisation memberships, roles, users, and teams.                                 |
-| ⏱️ SLA Monitoring          | Track response deadlines, resolution targets, and SLA compliance.                         |
-| 📚 Knowledge Base          | Maintain searchable internal troubleshooting documentation.                               |
-| 🤖 AI-Assisted Support     | Generate ticket classifications and suggested responses.                                  |
-| 🔔 Real-Time Notifications | Deliver ticket and SLA notifications through WebSockets.                                  |
-| 🔎 Global Search           | Search supported organisation resources from one interface.                               |
-| 📊 Reports & Insights      | Analyse ticket trends, priority distribution, resolution performance, and SLA compliance. |
+| Capability | Description |
+|---|---|
+| Ticket Management | Manage incidents, requests, priorities, assignments, and ticket lifecycles. |
+| Organisation Management | Manage organisation memberships, roles, users, and teams. |
+| SLA Monitoring | Track response deadlines, resolution targets, and SLA compliance. |
+| Knowledge Base | Maintain searchable internal troubleshooting documentation. |
+| AI-Assisted Support | Generate ticket classifications and suggested responses. |
+| Real-Time Notifications | Deliver ticket and SLA notifications through WebSockets. |
+| Global Search | Search supported organisation resources from one interface. |
+| Reports & Insights | Analyse ticket trends, priority distribution, resolution performance, and SLA compliance. |
 
 ---
 
 ## Features
 
-### 🎫 Intelligent Ticket Management
+### Ticket Management
 
 A structured ticket lifecycle designed for IT support operations.
 
@@ -81,7 +73,7 @@ A structured ticket lifecycle designed for IT support operations.
 
 `Open` · `Assigned` · `In Progress` · `Pending` · `Resolved` · `Closed` · `Reopened`
 
-### 🏢 Organisation & Access Management
+### Organisation & Access Management
 
 Organisation-aware application access with role-based permissions.
 
@@ -94,16 +86,16 @@ Organisation-aware application access with role-based permissions.
 - Organisation status management.
 - Protected resources and access validation.
 
-### ⏱️ SLA Management
+### SLA Management
 
 Monitor service performance through priority-based response and resolution targets.
 
 | Priority | Response Target | Resolution Target |
-| -------- | --------------: | ----------------: |
-| P1       |      15 minutes |           4 hours |
-| P2       |      30 minutes |           8 hours |
-| P3       |         4 hours |          24 hours |
-| P4       |         8 hours |          72 hours |
+|---|---:|---:|
+| P1 | 15 minutes | 4 hours |
+| P2 | 30 minutes | 8 hours |
+| P3 | 4 hours | 24 hours |
+| P4 | 8 hours | 72 hours |
 
 - Response and resolution deadline tracking.
 - SLA compliance monitoring.
@@ -112,7 +104,7 @@ Monitor service performance through priority-based response and resolution targe
 - Organisation-level SLA metrics.
 - Notification support for SLA events.
 
-### 📚 Knowledge Management
+### Knowledge Management
 
 A centralised knowledge base for internal IT support documentation.
 
@@ -123,7 +115,7 @@ A centralised knowledge base for internal IT support documentation.
 - Organisation-specific knowledge management.
 - Knowledge retrieval for assistant responses.
 
-### 🤖 AI-Assisted Support
+### AI-Assisted Support
 
 AI capabilities designed to assist support agents rather than replace human decision-making.
 
@@ -145,7 +137,7 @@ AI capabilities designed to assist support agents rather than replace human deci
 
 > AI-generated suggestions are intended for human review. Ticket replies are not automatically sent to customers.
 
-### 🔔 Real-Time Notification System
+### Real-Time Notification System
 
 A notification architecture built around event distribution and authenticated WebSocket connections.
 
@@ -167,7 +159,7 @@ A notification architecture built around event distribution and authenticated We
 - Notification recipient eligibility checks.
 - Real-time frontend notification updates.
 
-### 🔎 Global Search
+### Global Search
 
 A centralised search experience for supported organisation resources.
 
@@ -178,7 +170,7 @@ A centralised search experience for supported organisation resources.
 - Organisation-aware access restrictions.
 - Keyboard shortcut support through `Ctrl + K`.
 
-### 📊 Reports & Insights
+### Reports & Insights
 
 An organisation-wide reporting dashboard that provides visibility into ticket activity, resolution performance, and SLA compliance.
 
@@ -216,44 +208,44 @@ An organisation-wide reporting dashboard that provides visibility into ticket ac
 
 ### Frontend
 
-| Technology          | Implementation                    |
-| ------------------- | --------------------------------- |
-| React 19            | Component-based UI                |
-| TypeScript          | Static typing                     |
-| Vite 8              | Development and production builds |
-| Tailwind CSS 4      | Utility-first styling             |
-| shadcn/ui & Base UI | Interface components              |
-| React Router 7      | Routing                           |
-| TanStack Query      | Server-state management           |
-| TanStack Table      | Data tables                       |
-| Axios               | API communication                 |
-| Recharts            | Data visualisation                |
-| React Hook Form     | Form management                   |
-| Zod                 | Schema validation                 |
-| Motion              | UI animations                     |
-| Lucide React        | Icons                             |
-| Oxlint              | Code quality                      |
+| Technology | Implementation |
+|---|---|
+| React 19 | Component-based UI |
+| TypeScript | Static typing |
+| Vite 8 | Development and production builds |
+| Tailwind CSS 4 | Utility-first styling |
+| shadcn/ui & Base UI | Interface components |
+| React Router 7 | Routing |
+| TanStack Query | Server-state management |
+| TanStack Table | Data tables |
+| Axios | API communication |
+| Recharts | Data visualisation |
+| React Hook Form | Form management |
+| Zod | Schema validation |
+| Motion | UI animations |
+| Lucide React | Icons |
+| Oxlint | Code quality |
 
 ### Backend & Infrastructure
 
-| Technology    | Implementation                  |
-| ------------- | ------------------------------- |
-| Python 3.12   | Backend language                |
-| FastAPI       | REST API                        |
-| SQLAlchemy 2  | ORM                             |
-| PostgreSQL 18 | Relational database             |
-| Psycopg 3     | Database driver                 |
-| Alembic       | Database migrations             |
-| Pydantic 2    | Data validation                 |
-| PyJWT         | Authentication                  |
-| Argon2        | Password hashing                |
-| pgvector      | Vector database extension       |
-| Scikit-learn  | Machine learning                |
-| Valkey        | Pub/Sub and login rate limiting |
-| Ollama        | Local AI inference              |
-| Llama 3.2     | Language model                  |
-| Pytest        | Automated testing               |
-| Ruff          | Python linting                  |
+| Technology | Implementation |
+|---|---|
+| Python 3.12 | Backend language |
+| FastAPI | REST API |
+| SQLAlchemy 2 | ORM |
+| PostgreSQL 18 | Relational database |
+| Psycopg 3 | Database driver |
+| Alembic | Database migrations |
+| Pydantic 2 | Data validation |
+| PyJWT | Authentication |
+| Argon2 | Password hashing |
+| pgvector | Vector database extension |
+| Scikit-learn | Machine learning |
+| Valkey | Pub/Sub and login rate limiting |
+| Ollama | Local AI inference |
+| Llama 3.2 | Language model |
+| Pytest | Automated testing |
+| Ruff | Python linting |
 
 ---
 
@@ -263,19 +255,19 @@ ResolveIQ follows a **Modular Monolith Architecture**, separating application re
 
 ```mermaid
 flowchart TB
-    U[Users] --> FE[React + TypeScript Frontend]
+    U[Users] --> FE[React and TypeScript Frontend]
 
     FE --> API[FastAPI REST API]
 
-    API --> AUTH[Authentication & RBAC]
+    API --> AUTH[Authentication and RBAC]
     API --> SERVICES[Application Services]
 
     SERVICES --> TICKET[Ticket Management]
-    SERVICES --> ORG[Organisation & Teams]
+    SERVICES --> ORG[Organisation and Teams]
     SERVICES --> SLA[SLA Management]
     SERVICES --> KB[Knowledge Base]
     SERVICES --> AI[AI-Assisted Services]
-    SERVICES --> REPORTS[Reports & Insights]
+    SERVICES --> REPORTS[Reports and Insights]
 
     TICKET --> DB[(PostgreSQL)]
     ORG --> DB
@@ -284,10 +276,10 @@ flowchart TB
     REPORTS --> DB
 
     AI --> ML[Scikit-learn]
-    AI --> LLM[Ollama / Llama 3.2]
+    AI --> LLM[Ollama and Llama 3.2]
     AI --> VDB[(pgvector)]
 
-    SERVICES --> VALKEY[Valkey Pub/Sub]
+    SERVICES --> VALKEY[Valkey]
     VALKEY --> WS[WebSocket Listener]
     WS --> FE
 
@@ -490,17 +482,10 @@ Run the backend test suite from the `backend` directory with the virtual environ
 python -m pytest -q
 ```
 
-\<details>
-&#x20; \<summary>Latest verified backend test results\</summary>
+![Backend Tests](https://img.shields.io/badge/Backend%20Tests-495%20Passed-success?style=for-the-badge&logo=pytest)
+![Skipped Tests](https://img.shields.io/badge/Skipped-4-lightgrey?style=for-the-badge)
 
-**495 passed, 4 skipped**
-
-\</details>
-
-\<p align="center">
-&#x20; \<img src="[https://img.shields.io/badge/Backend%20Tests-495%20Passed-success?style=for-the-badge&logo=pytest](https://img.shields.io/badge/Backend%20Tests-495%20Passed-success?style=for-the-badge\&logo=pytest)" alt="495 Backend Tests Passed"/>
-&#x20; \<img src="[https://img.shields.io/badge/Skipped-4-lightgrey?style=for-the-badge](https://img.shields.io/badge/Skipped-4-lightgrey?style=for-the-badge)" alt="4 Tests Skipped"/>
-\</p>
+**Latest verified backend results: 495 passed, 4 skipped.**
 
 ### Backend Linting
 
@@ -540,11 +525,11 @@ The latest verified TypeScript validation and Vite production build completed su
 
 ## Deployment
 
-| Service                   | URL                                                                                                  |
-| ------------------------- | ---------------------------------------------------------------------------------------------------- |
-| **Live Frontend**         | [https://resolve-iq-tau.vercel.app/](https://resolve-iq-tau.vercel.app/)                             |
-| **Backend API**           | [https://resolveiq-backend-m0lc.onrender.com](https://resolveiq-backend-m0lc.onrender.com)           |
-| **Swagger Documentation** | [https://resolveiq-backend-m0lc.onrender.com/docs](https://resolveiq-backend-m0lc.onrender.com/docs) |
+| Service | URL |
+|---|---|
+| Live Frontend | [ResolveIQ Application](https://resolve-iq-tau.vercel.app/) |
+| Backend API | [ResolveIQ Backend](https://resolveiq-backend-m0lc.onrender.com) |
+| Swagger Documentation | [API Documentation](https://resolveiq-backend-m0lc.onrender.com/docs) |
 
 **Deployment Platforms**
 
@@ -638,15 +623,15 @@ Contributions and improvements should follow these principles:
 
 AI Engineer | Python Developer | Full Stack Developer
 
-\<p>   \<a href="[https://github.com/amit-ranjan-ai](https://github.com/amit-ranjan-ai)">     \<img src="[https://img.shields.io/badge/GitHub-amit--ranjan--ai-181717?style=for-the-badge&logo=github](https://img.shields.io/badge/GitHub-amit--ranjan--ai-181717?style=for-the-badge\&logo=github)" alt="GitHub"/>   \</a>   \<a href="[https://github.com/amit-ranjan-ai/ResolveIQ](https://github.com/amit-ranjan-ai/ResolveIQ)">     \<img src="[https://img.shields.io/badge/Project-ResolveIQ-6366F1?style=for-the-badge&logo=github](https://img.shields.io/badge/Project-ResolveIQ-6366F1?style=for-the-badge\&logo=github)" alt="ResolveIQ Repository"/>   \</a> \</p>
+[![GitHub](https://img.shields.io/badge/GitHub-amit--ranjan--ai-181717?style=for-the-badge&logo=github)](https://github.com/amit-ranjan-ai)
+
+[![ResolveIQ Repository](https://img.shields.io/badge/Project-ResolveIQ-6366F1?style=for-the-badge&logo=github)](https://github.com/amit-ranjan-ai/ResolveIQ)
 
 ---
 
-\<p align="center">
-&#x20; \<strong>ResolveIQ\</strong>
-&#x20; \<br/>
-&#x20; Building intelligent, secure, and scalable IT support operations.
-&#x20; \<br/>\<br/>
-&#x20; \<sub>Designed and developed by Amit Ranjan\</sub>
-\</p>
+**ResolveIQ**
+
+Building intelligent, secure, and scalable IT support operations.
+
+*Designed and developed by Amit Ranjan*
 
