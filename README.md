@@ -1,14 +1,10 @@
 # ResolveIQ
 
-<p align="center">
-
 **AI-ASSISTED IT SUPPORT & OPERATIONS MANAGEMENT**
 
 An organisation-focused platform for intelligent ticket management, operational visibility, team collaboration, and AI-assisted IT support.
 
-[**Live Application**](https://resolve-iq-tau.vercel.app/) · [**API Documentation**](https://resolveiq-backend-m0lc.onrender.com/docs) · [**Source Code**](https://github.com/amit-ranjan-ai/ResolveIQ)
-
-</p>
+[Live Application](https://resolve-iq-tau.vercel.app/) · [API Documentation](https://resolveiq-backend-m0lc.onrender.com/docs) · [Source Code](https://github.com/amit-ranjan-ai/ResolveIQ)
 
 ![Project Status](https://img.shields.io/badge/Status-Active%20Development-blue?style=for-the-badge)
 ![Architecture](https://img.shields.io/badge/Architecture-Modular%20Monolith-6366F1?style=for-the-badge)
@@ -41,20 +37,20 @@ The platform is designed around a simple principle:
 
 | Capability | Description |
 |---|---|
-| Ticket Management | Manage incidents, requests, priorities, assignments, and ticket lifecycles. |
-| Organisation Management | Manage organisation memberships, roles, users, and teams. |
-| SLA Monitoring | Track response deadlines, resolution targets, and SLA compliance. |
-| Knowledge Base | Maintain searchable internal troubleshooting documentation. |
-| AI-Assisted Support | Generate ticket classifications and suggested responses. |
-| Real-Time Notifications | Deliver ticket and SLA notifications through WebSockets. |
-| Global Search | Search supported organisation resources from one interface. |
-| Reports & Insights | Analyse ticket trends, priority distribution, resolution performance, and SLA compliance. |
+| 🎫 Ticket Management | Manage incidents, requests, priorities, assignments, and ticket lifecycles. |
+| 🏢 Organisation Management | Manage organisation memberships, roles, users, and teams. |
+| ⏱️ SLA Monitoring | Track response deadlines, resolution targets, and SLA compliance. |
+| 📚 Knowledge Base | Maintain searchable internal troubleshooting documentation. |
+| 🤖 AI-Assisted Support | Generate ticket classifications and suggested responses. |
+| 🔔 Real-Time Notifications | Deliver ticket and SLA notifications through WebSockets. |
+| 🔎 Global Search | Search supported organisation resources from one interface. |
+| 📊 Reports & Insights | Analyse ticket trends, priority distribution, resolution performance, and SLA compliance. |
 
 ---
 
 ## Features
 
-### Ticket Management
+### 🎫 Intelligent Ticket Management
 
 A structured ticket lifecycle designed for IT support operations.
 
@@ -73,7 +69,7 @@ A structured ticket lifecycle designed for IT support operations.
 
 `Open` · `Assigned` · `In Progress` · `Pending` · `Resolved` · `Closed` · `Reopened`
 
-### Organisation & Access Management
+### 🏢 Organisation & Access Management
 
 Organisation-aware application access with role-based permissions.
 
@@ -86,7 +82,7 @@ Organisation-aware application access with role-based permissions.
 - Organisation status management.
 - Protected resources and access validation.
 
-### SLA Management
+### ⏱️ SLA Management
 
 Monitor service performance through priority-based response and resolution targets.
 
@@ -104,7 +100,7 @@ Monitor service performance through priority-based response and resolution targe
 - Organisation-level SLA metrics.
 - Notification support for SLA events.
 
-### Knowledge Management
+### 📚 Knowledge Management
 
 A centralised knowledge base for internal IT support documentation.
 
@@ -115,7 +111,7 @@ A centralised knowledge base for internal IT support documentation.
 - Organisation-specific knowledge management.
 - Knowledge retrieval for assistant responses.
 
-### AI-Assisted Support
+### 🤖 AI-Assisted Support
 
 AI capabilities designed to assist support agents rather than replace human decision-making.
 
@@ -137,7 +133,7 @@ AI capabilities designed to assist support agents rather than replace human deci
 
 > AI-generated suggestions are intended for human review. Ticket replies are not automatically sent to customers.
 
-### Real-Time Notification System
+### 🔔 Real-Time Notification System
 
 A notification architecture built around event distribution and authenticated WebSocket connections.
 
@@ -159,7 +155,7 @@ A notification architecture built around event distribution and authenticated We
 - Notification recipient eligibility checks.
 - Real-time frontend notification updates.
 
-### Global Search
+### 🔎 Global Search
 
 A centralised search experience for supported organisation resources.
 
@@ -170,7 +166,7 @@ A centralised search experience for supported organisation resources.
 - Organisation-aware access restrictions.
 - Keyboard shortcut support through `Ctrl + K`.
 
-### Reports & Insights
+### 📊 Reports & Insights
 
 An organisation-wide reporting dashboard that provides visibility into ticket activity, resolution performance, and SLA compliance.
 
@@ -255,19 +251,19 @@ ResolveIQ follows a **Modular Monolith Architecture**, separating application re
 
 ```mermaid
 flowchart TB
-    U[Users] --> FE[React and TypeScript Frontend]
+    U[Users] --> FE[React + TypeScript Frontend]
 
     FE --> API[FastAPI REST API]
 
-    API --> AUTH[Authentication and RBAC]
+    API --> AUTH[Authentication & RBAC]
     API --> SERVICES[Application Services]
 
     SERVICES --> TICKET[Ticket Management]
-    SERVICES --> ORG[Organisation and Teams]
+    SERVICES --> ORG[Organisation & Teams]
     SERVICES --> SLA[SLA Management]
     SERVICES --> KB[Knowledge Base]
     SERVICES --> AI[AI-Assisted Services]
-    SERVICES --> REPORTS[Reports and Insights]
+    SERVICES --> REPORTS[Reports & Insights]
 
     TICKET --> DB[(PostgreSQL)]
     ORG --> DB
@@ -276,10 +272,10 @@ flowchart TB
     REPORTS --> DB
 
     AI --> ML[Scikit-learn]
-    AI --> LLM[Ollama and Llama 3.2]
+    AI --> LLM[Ollama / Llama 3.2]
     AI --> VDB[(pgvector)]
 
-    SERVICES --> VALKEY[Valkey]
+    SERVICES --> VALKEY[Valkey Pub/Sub]
     VALKEY --> WS[WebSocket Listener]
     WS --> FE
 
@@ -390,13 +386,9 @@ Start the backend:
 python -m uvicorn app.main:app --reload
 ```
 
-Backend:
+Backend: `http://127.0.0.1:8000`
 
-`http://127.0.0.1:8000`
-
-API documentation:
-
-`http://127.0.0.1:8000/docs`
+API documentation: `http://127.0.0.1:8000/docs`
 
 ### Frontend Setup
 
@@ -482,10 +474,13 @@ Run the backend test suite from the `backend` directory with the virtual environ
 python -m pytest -q
 ```
 
+**Latest verified backend test results:**
+
+- 495 passed.
+- 4 skipped.
+
 ![Backend Tests](https://img.shields.io/badge/Backend%20Tests-495%20Passed-success?style=for-the-badge&logo=pytest)
 ![Skipped Tests](https://img.shields.io/badge/Skipped-4-lightgrey?style=for-the-badge)
-
-**Latest verified backend results: 495 passed, 4 skipped.**
 
 ### Backend Linting
 
@@ -527,9 +522,9 @@ The latest verified TypeScript validation and Vite production build completed su
 
 | Service | URL |
 |---|---|
-| Live Frontend | [ResolveIQ Application](https://resolve-iq-tau.vercel.app/) |
-| Backend API | [ResolveIQ Backend](https://resolveiq-backend-m0lc.onrender.com) |
-| Swagger Documentation | [API Documentation](https://resolveiq-backend-m0lc.onrender.com/docs) |
+| **Live Frontend** | [ResolveIQ Application](https://resolve-iq-tau.vercel.app/) |
+| **Backend API** | [ResolveIQ Backend](https://resolveiq-backend-m0lc.onrender.com) |
+| **Swagger Documentation** | [API Documentation](https://resolveiq-backend-m0lc.onrender.com/docs) |
 
 **Deployment Platforms**
 
@@ -633,5 +628,5 @@ AI Engineer | Python Developer | Full Stack Developer
 
 Building intelligent, secure, and scalable IT support operations.
 
-*Designed and developed by Amit Ranjan*
+*Designed and developed by Amit Ranjan.*
 
