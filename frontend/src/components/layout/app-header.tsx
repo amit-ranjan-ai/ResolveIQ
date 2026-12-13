@@ -93,6 +93,7 @@ export function AppHeader({ onMenuClick, onAssistantClick }: AppHeaderProps) {
         setSearchOpen(false);
         setSearchQuery("");
         setSearchResults(null);
+        setSearchLoading(false);
         setSearchError("");
       }
     }
@@ -116,19 +117,16 @@ export function AppHeader({ onMenuClick, onAssistantClick }: AppHeaderProps) {
     const query = searchQuery.trim();
 
     if (!searchOpen || query.length < 2 || !selectedOrganisationId) {
-      setSearchResults(null);
-      setSearchLoading(false);
-      setSearchError("");
       return;
     }
 
     let cancelled = false;
 
-    setSearchLoading(true);
-    setSearchError("");
-    setSearchResults(null);
-
     const timer = window.setTimeout(async () => {
+      setSearchLoading(true);
+      setSearchError("");
+      setSearchResults(null);
+
       try {
         const results = await searchOrganisation(selectedOrganisationId, query);
 
@@ -201,6 +199,7 @@ export function AppHeader({ onMenuClick, onAssistantClick }: AppHeaderProps) {
     setSearchOpen(false);
     setSearchQuery("");
     setSearchResults(null);
+    setSearchLoading(false);
     setSearchError("");
   }
 
@@ -262,7 +261,12 @@ export function AppHeader({ onMenuClick, onAssistantClick }: AppHeaderProps) {
                 type="search"
                 autoFocus
                 value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
+                onChange={(event) => {
+                  setSearchQuery(event.target.value);
+                  setSearchResults(null);
+                  setSearchError("");
+                  setSearchLoading(false);
+                }}
                 placeholder="Search tickets, users, articles..."
                 className="min-w-0 flex-1 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400 dark:text-white"
               />
@@ -406,6 +410,7 @@ export function AppHeader({ onMenuClick, onAssistantClick }: AppHeaderProps) {
             setNotificationsOpen(false);
             setSearchQuery("");
             setSearchResults(null);
+            setSearchLoading(false);
             setSearchError("");
             onAssistantClick?.();
           }}
@@ -429,6 +434,7 @@ export function AppHeader({ onMenuClick, onAssistantClick }: AppHeaderProps) {
 
               if (opening) {
                 setSearchOpen(false);
+                setSearchLoading(false);
                 void refreshNotifications();
               }
             }}

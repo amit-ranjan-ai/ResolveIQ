@@ -91,6 +91,7 @@ export function OrganisationSettingsSection() {
   const [status, setStatus] = useState<OrganisationStatus>("ACTIVE");
 
   const [loading, setLoading] = useState(true);
+  const [loadedOrganisationId, setLoadedOrganisationId] = useState("");
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(false);
 
@@ -98,6 +99,11 @@ export function OrganisationSettingsSection() {
   const [success, setSuccess] = useState("");
 
   const requestIdRef = useRef(0);
+
+  const isWorkspaceLoading =
+    isLoadingOrganisations ||
+    (Boolean(selectedOrganisationId) &&
+      (loading || loadedOrganisationId !== selectedOrganisationId));
 
   const canManage =
     membership?.role === "OWNER" || membership?.role === "ADMIN";
@@ -135,6 +141,8 @@ export function OrganisationSettingsSection() {
       setSlug(organisationData.slug);
       setEmail(organisationData.email ?? "");
       setStatus(organisationData.status);
+
+      setLoadedOrganisationId(selectedOrganisationId);
     } catch (loadError) {
       if (requestId !== requestIdRef.current) return;
 
@@ -149,12 +157,56 @@ export function OrganisationSettingsSection() {
   }, [selectedOrganisationId]);
 
   useEffect(() => {
-    void loadWorkspace();
+    if (!selectedOrganisationId) {
+      return;
+    }
+
+    let active = true;
+
+    // Invalidate any previous manual workspace request.
+    requestIdRef.current += 1;
+
+    const fetchWorkspace = async () => {
+      try {
+        const [organisationData, membershipData] = await Promise.all([
+          getOrganisationSettings(selectedOrganisationId),
+          getMyOrganisationMembership(selectedOrganisationId),
+        ]);
+
+        if (!active) return;
+
+        setOrganisation(organisationData);
+        setMembership(membershipData);
+
+        setName(organisationData.name);
+        setSlug(organisationData.slug);
+        setEmail(organisationData.email ?? "");
+        setStatus(organisationData.status);
+
+        setError("");
+        setSuccess("");
+        setEditing(false);
+      } catch (loadError) {
+        if (!active) return;
+
+        setOrganisation(null);
+        setMembership(null);
+        setError(getErrorMessage(loadError));
+      } finally {
+        if (active) {
+          setLoadedOrganisationId(selectedOrganisationId);
+          setLoading(false);
+        }
+      }
+    };
+
+    void fetchWorkspace();
 
     return () => {
+      active = false;
       requestIdRef.current += 1;
     };
-  }, [loadWorkspace]);
+  }, [selectedOrganisationId]);
 
   function startEditing() {
     if (!organisation || !canManage) return;
@@ -235,7 +287,7 @@ export function OrganisationSettingsSection() {
     }
   }
 
-  if (isLoadingOrganisations || loading) {
+  if (isWorkspaceLoading) {
     return (
       <section
         id="organisation-settings"

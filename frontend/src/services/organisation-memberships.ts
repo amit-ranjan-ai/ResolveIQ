@@ -37,9 +37,11 @@ export interface OrganisationMemberUpdate {
 
 export async function getMyOrganisationMembership(
   organisationId: string,
+  signal?: AbortSignal,
 ): Promise<OrganisationMembership> {
   const response = await api.get<OrganisationMembership>(
     `/organisations/${organisationId}/my-membership`,
+    { signal },
   );
 
   return response.data;
@@ -47,9 +49,11 @@ export async function getMyOrganisationMembership(
 
 export async function getOrganisationMembers(
   organisationId: string,
+  signal?: AbortSignal,
 ): Promise<OrganisationMember[]> {
   const response = await api.get<OrganisationMember[]>(
     `/organisations/${organisationId}/members`,
+    { signal },
   );
 
   return response.data;

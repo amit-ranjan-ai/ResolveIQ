@@ -20,6 +20,13 @@ import { UsersPage as UsersDirectory } from "./users-directory";
 
 type PeopleTab = "users" | "teams";
 
+interface WorkspaceData {
+  organisationId: string;
+  membership: OrganisationMembership | null;
+  members: OrganisationMember[];
+  error: string;
+}
+
 function getErrorMessage(error: unknown): string {
   const apiError = error as {
     response?: {
@@ -47,64 +54,117 @@ export function UsersPage() {
   const { selectedOrganisationId, organisations, isLoadingOrganisations } =
     useOrganisation();
 
-  const [activeTab, setActiveTab] = useState<PeopleTab>("users");
-  const [membership, setMembership] = useState<OrganisationMembership | null>(
+  const [activeTabState, setActiveTabState] = useState<{
+    organisationId: string;
+    tab: PeopleTab;
+  }>({
+    organisationId: "",
+    tab: "users",
+  });
+
+  const activeTab =
+    activeTabState.organisationId === selectedOrganisationId
+      ? activeTabState.tab
+      : "users";
+
+  const [workspaceData, setWorkspaceData] = useState<WorkspaceData | null>(
     null,
   );
-  const [members, setMembers] = useState<OrganisationMember[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const isLoading =
+    Boolean(selectedOrganisationId) &&
+    (workspaceData?.organisationId !== selectedOrganisationId ||
+      workspaceData === null);
+
+  const membership =
+    workspaceData?.organisationId === selectedOrganisationId
+      ? workspaceData.membership
+      : null;
+
+  const members =
+    workspaceData?.organisationId === selectedOrganisationId
+      ? workspaceData.members
+      : [];
+
+  const error =
+    workspaceData?.organisationId === selectedOrganisationId
+      ? workspaceData.error
+      : "";
 
   const selectedOrganisation = organisations.find(
     (organisation) => organisation.id === selectedOrganisationId,
   );
 
-  const loadWorkspaceData = useCallback(async () => {
+  useEffect(() => {
     if (!selectedOrganisationId) {
-      setMembership(null);
-      setMembers([]);
-      setIsLoading(false);
       return;
     }
 
-    try {
-      setIsLoading(true);
-      setError("");
+    const controller = new AbortController();
+    let isCurrent = true;
 
-      const currentMembership = await getMyOrganisationMembership(
-        selectedOrganisationId,
-      );
-
-      setMembership(currentMembership);
-
-      if (
-        currentMembership.role === "OWNER" ||
-        currentMembership.role === "ADMIN"
-      ) {
-        const organisationMembers = await getOrganisationMembers(
+    const loadWorkspaceData = async () => {
+      try {
+        const currentMembership = await getMyOrganisationMembership(
           selectedOrganisationId,
+          controller.signal,
         );
 
-        setMembers(organisationMembers);
-      } else {
-        setMembers([]);
+        let organisationMembers: OrganisationMember[] = [];
+
+        if (
+          currentMembership.role === "OWNER" ||
+          currentMembership.role === "ADMIN"
+        ) {
+          organisationMembers = await getOrganisationMembers(
+            selectedOrganisationId,
+            controller.signal,
+          );
+        }
+
+        if (!isCurrent) {
+          return;
+        }
+
+        setWorkspaceData({
+          organisationId: selectedOrganisationId,
+          membership: currentMembership,
+          members: organisationMembers,
+          error: "",
+        });
+      } catch (loadError) {
+        if (!isCurrent || controller.signal.aborted) {
+          return;
+        }
+
+        setWorkspaceData({
+          organisationId: selectedOrganisationId,
+          membership: null,
+          members: [],
+          error: getErrorMessage(loadError),
+        });
       }
-    } catch (loadError) {
-      setMembership(null);
-      setMembers([]);
-      setError(getErrorMessage(loadError));
-    } finally {
-      setIsLoading(false);
-    }
-  }, [selectedOrganisationId]);
+    };
 
-  useEffect(() => {
     void loadWorkspaceData();
-  }, [loadWorkspaceData]);
 
-  useEffect(() => {
-    setActiveTab("users");
-  }, [selectedOrganisationId]);
+    return () => {
+      isCurrent = false;
+      controller.abort();
+    };
+  }, [selectedOrganisationId, refreshKey]);
+
+  const handleRefresh = useCallback(() => {
+    setRefreshKey((current) => current + 1);
+  }, []);
+
+  const handleTabChange = (tab: PeopleTab) => {
+    setActiveTabState({
+      organisationId: selectedOrganisationId,
+      tab,
+    });
+  };
 
   if (isLoadingOrganisations || isLoading) {
     return (
@@ -143,7 +203,7 @@ export function UsersPage() {
             </p>
             <button
               type="button"
-              onClick={() => void loadWorkspaceData()}
+              onClick={handleRefresh}
               className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground"
             >
               <RefreshCw className="size-4" />
@@ -188,7 +248,7 @@ export function UsersPage() {
 
           <button
             type="button"
-            onClick={() => void loadWorkspaceData()}
+            onClick={handleRefresh}
             className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-xl border border-border/70 bg-background/50 px-4 py-2.5 text-xs font-semibold transition hover:bg-background sm:self-center"
           >
             <RefreshCw className="size-4" />
@@ -200,7 +260,7 @@ export function UsersPage() {
       <div className="glass glass-border flex flex-wrap gap-2 rounded-2xl p-2 shadow-lg shadow-primary/5">
         <button
           type="button"
-          onClick={() => setActiveTab("users")}
+          onClick={() => handleTabChange("users")}
           aria-current={activeTab === "users" ? "page" : undefined}
           className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition sm:flex-none ${
             activeTab === "users"
@@ -214,7 +274,7 @@ export function UsersPage() {
 
         <button
           type="button"
-          onClick={() => setActiveTab("teams")}
+          onClick={() => handleTabChange("teams")}
           aria-current={activeTab === "teams" ? "page" : undefined}
           className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition sm:flex-none ${
             activeTab === "teams"

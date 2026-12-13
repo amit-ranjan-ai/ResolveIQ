@@ -85,7 +85,13 @@ export function TeamsManagement({
   const [teams, setTeams] = useState<Team[]>([]);
   const [selectedTeamId, setSelectedTeamId] = useState("");
   const [teamMemberships, setTeamMemberships] = useState<TeamMembership[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [teamMembershipsTeamId, setTeamMembershipsTeamId] = useState("");
+
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [loadedOrganisationId, setLoadedOrganisationId] = useState("");
+
+  const isLoading = loadedOrganisationId !== organisationId || isRefreshing;
+
   const [isSaving, setIsSaving] = useState(false);
   const [busyMemberId, setBusyMemberId] = useState("");
   const [error, setError] = useState("");
@@ -105,7 +111,7 @@ export function TeamsManagement({
 
   const loadTeams = useCallback(async () => {
     try {
-      setIsLoading(true);
+      setIsRefreshing(true);
       setError("");
 
       const result = await getOrganisationTeams(organisationId);
@@ -121,38 +127,109 @@ export function TeamsManagement({
     } catch (loadError) {
       setError(getErrorMessage(loadError));
     } finally {
-      setIsLoading(false);
+      setLoadedOrganisationId(organisationId);
+      setIsRefreshing(false);
     }
   }, [organisationId]);
 
   const loadTeamMembers = useCallback(async (teamId: string) => {
     if (!teamId) {
-      setTeamMemberships([]);
       return;
     }
 
     try {
       const result = await getTeamMembers(teamId);
       setTeamMemberships(result);
+      setTeamMembershipsTeamId(teamId);
     } catch (loadError) {
       setError(getErrorMessage(loadError));
       setTeamMemberships([]);
+      setTeamMembershipsTeamId(teamId);
     }
   }, []);
 
   useEffect(() => {
-    void loadTeams();
-  }, [loadTeams]);
+    let active = true;
+
+    const fetchTeams = async () => {
+      try {
+        const result = await getOrganisationTeams(organisationId);
+
+        if (!active) {
+          return;
+        }
+
+        setTeams(result);
+
+        setSelectedTeamId((current) => {
+          if (current && result.some((team) => team.id === current)) {
+            return current;
+          }
+
+          return result[0]?.id ?? "";
+        });
+      } catch (loadError) {
+        if (active) {
+          setError(getErrorMessage(loadError));
+        }
+      } finally {
+        if (active) {
+          setLoadedOrganisationId(organisationId);
+          setIsRefreshing(false);
+        }
+      }
+    };
+
+    void fetchTeams();
+
+    return () => {
+      active = false;
+    };
+  }, [organisationId]);
 
   useEffect(() => {
-    void loadTeamMembers(selectedTeamId);
-    setMemberToAdd("");
-  }, [selectedTeamId, loadTeamMembers]);
+    if (!selectedTeamId) {
+      return;
+    }
+
+    let active = true;
+
+    const fetchTeamMembers = async () => {
+      try {
+        const result = await getTeamMembers(selectedTeamId);
+
+        if (!active) {
+          return;
+        }
+
+        setTeamMemberships(result);
+        setTeamMembershipsTeamId(selectedTeamId);
+      } catch (loadError) {
+        if (!active) {
+          return;
+        }
+
+        setError(getErrorMessage(loadError));
+        setTeamMemberships([]);
+        setTeamMembershipsTeamId(selectedTeamId);
+      }
+    };
+
+    void fetchTeamMembers();
+
+    return () => {
+      active = false;
+    };
+  }, [selectedTeamId]);
 
   const teamMemberIds = useMemo(
     () =>
-      new Set(teamMemberships.map((item) => item.organisation_membership_id)),
-    [teamMemberships],
+      new Set(
+        selectedTeamId === teamMembershipsTeamId
+          ? teamMemberships.map((item) => item.organisation_membership_id)
+          : [],
+      ),
+    [selectedTeamId, teamMemberships, teamMembershipsTeamId],
   );
 
   const teamMembers = useMemo(
@@ -242,6 +319,7 @@ export function TeamsManagement({
           description: teamDescription.trim() || null,
         });
         setSuccess("Team created successfully.");
+        setMemberToAdd("");
         setSelectedTeamId(created.id);
       }
 
@@ -459,7 +537,11 @@ export function TeamsManagement({
               </div>
               <button
                 type="button"
-                onClick={() => void loadTeams()}
+                onClick={() => {
+                  setIsRefreshing(true);
+                  setError("");
+                  void loadTeams();
+                }}
                 disabled={isLoading}
                 aria-label="Refresh teams"
                 className="rounded-xl border border-border/70 bg-background/50 p-2.5 transition hover:bg-background disabled:opacity-50"
@@ -599,7 +681,10 @@ export function TeamsManagement({
                   >
                     <button
                       type="button"
-                      onClick={() => setSelectedTeamId(team.id)}
+                      onClick={() => {
+                        setMemberToAdd("");
+                        setSelectedTeamId(team.id);
+                      }}
                       className="w-full text-left"
                     >
                       <div className="flex items-start gap-3">

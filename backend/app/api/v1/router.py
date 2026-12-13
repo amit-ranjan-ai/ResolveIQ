@@ -9,6 +9,7 @@ from app.api.v1.knowledge_articles import router as knowledge_articles_router
 from app.api.v1.notification_websocket import router as notification_websocket_router
 from app.api.v1.notifications import router as notifications_router
 from app.api.v1.organisations import router as organisations_router
+from app.api.v1.reports import router as reports_router
 from app.api.v1.sla_dashboard import router as sla_dashboard_router
 from app.api.v1.sla_policies import router as sla_policies_router
 from app.api.v1.team_memberships import router as team_memberships_router
@@ -23,7 +24,6 @@ from app.api.v1.users import router as users_router
 
 api_router = APIRouter()
 
-
 api_router.include_router(auth_router)
 api_router.include_router(organisations_router)
 api_router.include_router(teams_router)
@@ -35,6 +35,7 @@ api_router.include_router(ticket_attachments_router)
 api_router.include_router(ticket_activities_router)
 api_router.include_router(ticket_sla_router)
 api_router.include_router(sla_dashboard_router)
+api_router.include_router(reports_router)
 api_router.include_router(sla_policies_router)
 api_router.include_router(ticket_escalations_router)
 api_router.include_router(notifications_router)

@@ -126,6 +126,7 @@ export function UsersPage() {
   const [members, setMembers] = useState<OrganisationMember[]>([]);
   const [search, setSearch] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [loadedOrganisationId, setLoadedOrganisationId] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [busyMemberId, setBusyMemberId] = useState("");
   const [error, setError] = useState("");
@@ -148,11 +149,17 @@ export function UsersPage() {
     (organisation) => organisation.id === selectedOrganisationId,
   );
 
+  const isWorkspaceLoading =
+    isLoadingOrganisations ||
+    (Boolean(selectedOrganisationId) &&
+      (isLoading || loadedOrganisationId !== selectedOrganisationId));
+
   const loadMembers = useCallback(async () => {
     if (!selectedOrganisationId) {
       setMembership(null);
       setMembers([]);
       setIsLoading(false);
+      setLoadedOrganisationId("");
       return;
     }
 
@@ -179,6 +186,8 @@ export function UsersPage() {
       } else {
         setMembers([]);
       }
+
+      setLoadedOrganisationId(selectedOrganisationId);
     } catch (loadError) {
       setMembership(null);
       setMembers([]);
@@ -189,8 +198,59 @@ export function UsersPage() {
   }, [selectedOrganisationId]);
 
   useEffect(() => {
-    void loadMembers();
-  }, [loadMembers]);
+    if (!selectedOrganisationId) {
+      return;
+    }
+
+    let active = true;
+
+    const fetchMembers = async () => {
+      try {
+        const currentMembership = await getMyOrganisationMembership(
+          selectedOrganisationId,
+        );
+
+        if (!active) return;
+
+        setMembership(currentMembership);
+
+        if (
+          currentMembership.role === "OWNER" ||
+          currentMembership.role === "ADMIN"
+        ) {
+          const organisationMembers = await getOrganisationMembers(
+            selectedOrganisationId,
+          );
+
+          if (!active) return;
+
+          setMembers(organisationMembers);
+        } else {
+          setMembers([]);
+        }
+
+        setError("");
+        setSuccess("");
+      } catch (loadError) {
+        if (!active) return;
+
+        setMembership(null);
+        setMembers([]);
+        setError(getErrorMessage(loadError));
+      } finally {
+        if (active) {
+          setLoadedOrganisationId(selectedOrganisationId);
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void fetchMembers();
+
+    return () => {
+      active = false;
+    };
+  }, [selectedOrganisationId]);
 
   const filteredMembers = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -462,7 +522,7 @@ export function UsersPage() {
                     </div>
                   </div>
                   <p className="mt-4 text-3xl font-bold tracking-tight">
-                    {isLoading ? "—" : stat.value.toLocaleString()}
+                    {isWorkspaceLoading ? "—" : stat.value.toLocaleString()}
                   </p>
                 </div>
               );
@@ -654,7 +714,7 @@ export function UsersPage() {
               </form>
             )}
 
-            {!isLoading && !canManageMembers && membership && (
+            {!isWorkspaceLoading && !canManageMembers && membership && (
               <div className="m-5 flex items-start gap-3 rounded-xl border border-amber-200/70 bg-amber-50/70 p-4">
                 <ShieldCheck className="mt-0.5 size-5 shrink-0 text-amber-600" />
                 <div>
@@ -684,7 +744,7 @@ export function UsersPage() {
               </div>
             )}
 
-            {isLoading ? (
+            {isWorkspaceLoading ? (
               <div className="flex items-center justify-center gap-3 p-12 text-sm text-muted-foreground">
                 <RefreshCw className="size-5 animate-spin text-primary" />
                 Loading organisation members...

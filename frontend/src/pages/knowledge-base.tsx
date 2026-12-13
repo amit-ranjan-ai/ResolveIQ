@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
   Search,
@@ -78,7 +78,9 @@ export function KnowledgeBase() {
     "ALL",
   );
   const [searchQuery, setSearchQuery] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [loadedRequestKey, setLoadedRequestKey] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [editorOpen, setEditorOpen] = useState(false);
@@ -92,31 +94,43 @@ export function KnowledgeBase() {
   const [summary, setSummary] = useState("");
   const [content, setContent] = useState("");
 
-  const loadArticles = useCallback(async () => {
-    if (!selectedOrganisationId) {
-      setArticles([]);
-      return;
-    }
-
-    setLoading(true);
-    setError("");
-
-    try {
-      const result = await getKnowledgeArticles(
-        selectedOrganisationId,
-        activeFilter === "ALL" ? undefined : activeFilter,
-      );
-      setArticles(result);
-    } catch {
-      setError("Unable to load knowledge articles. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedOrganisationId, activeFilter]);
+  const requestKey = `${selectedOrganisationId ?? ""}:${activeFilter}:${refreshKey}`;
+  const loading =
+    Boolean(selectedOrganisationId) && loadedRequestKey !== requestKey;
 
   useEffect(() => {
+    if (!selectedOrganisationId) return;
+
+    let active = true;
+
+    async function loadArticles() {
+      try {
+        const result = await getKnowledgeArticles(
+          selectedOrganisationId,
+          activeFilter === "ALL" ? undefined : activeFilter,
+        );
+
+        if (!active) return;
+
+        setArticles(result);
+        setLoadError("");
+      } catch {
+        if (!active) return;
+
+        setLoadError("Unable to load knowledge articles. Please try again.");
+      } finally {
+        if (active) {
+          setLoadedRequestKey(requestKey);
+        }
+      }
+    }
+
     void loadArticles();
-  }, [loadArticles]);
+
+    return () => {
+      active = false;
+    };
+  }, [selectedOrganisationId, activeFilter, requestKey]);
 
   const filteredArticles = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -219,7 +233,7 @@ export function KnowledgeBase() {
       }
 
       resetEditor();
-      await loadArticles();
+      setRefreshKey((current) => current + 1);
     } catch {
       setError("Unable to save article. Check your permissions and try again.");
     } finally {
@@ -250,7 +264,7 @@ export function KnowledgeBase() {
       );
 
       setViewArticle(null);
-      await loadArticles();
+      setRefreshKey((current) => current + 1);
     } catch {
       setError("Unable to update article status. Check your permissions.");
     }
@@ -330,10 +344,16 @@ export function KnowledgeBase() {
       </section>
 
       {/* Alerts */}
-      {error && (
+      {(error || loadError) && (
         <div className="glass-border flex items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
-          <span>{error}</span>
-          <button onClick={() => setError("")} aria-label="Dismiss error">
+          <span>{error || loadError}</span>
+          <button
+            onClick={() => {
+              setError("");
+              setLoadError("");
+            }}
+            aria-label="Dismiss error"
+          >
             <X className="size-4" />
           </button>
         </div>
@@ -360,7 +380,7 @@ export function KnowledgeBase() {
             </div>
 
             <button
-              onClick={() => void loadArticles()}
+              onClick={() => setRefreshKey((current) => current + 1)}
               disabled={loading}
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-border/60 bg-background/40 px-3 py-2 text-sm transition hover:bg-muted/50 disabled:opacity-50"
             >

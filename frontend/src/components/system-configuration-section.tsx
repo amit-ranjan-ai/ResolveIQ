@@ -19,35 +19,69 @@ interface SystemStatus {
   message: string;
 }
 
+interface SystemStatusResult {
+  status: SystemStatus | null;
+  error: string | null;
+  lastChecked: Date;
+}
+
+const STATUS_ERROR =
+  "Unable to connect to the ResolveIQ API. Check the backend service and try again.";
+
 export function SystemConfigurationSection() {
-  const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [lastChecked, setLastChecked] = useState<Date | null>(null);
+  const [result, setResult] = useState<SystemStatusResult | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  const checkSystemStatus = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const response = await api.get<SystemStatus>("/status");
-
-      setSystemStatus(response.data);
-      setLastChecked(new Date());
-    } catch {
-      setSystemStatus(null);
-      setError(
-        "Unable to connect to the ResolveIQ API. Check the backend service and try again.",
-      );
-      setLastChecked(new Date());
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loading = result === null;
 
   useEffect(() => {
+    const controller = new AbortController();
+    let isCurrent = true;
+
+    const checkSystemStatus = async () => {
+      try {
+        const response = await api.get<SystemStatus>("/status", {
+          signal: controller.signal,
+        });
+
+        if (!isCurrent) {
+          return;
+        }
+
+        setResult({
+          status: response.data,
+          error: null,
+          lastChecked: new Date(),
+        });
+      } catch {
+        if (!isCurrent || controller.signal.aborted) {
+          return;
+        }
+
+        setResult({
+          status: null,
+          error: STATUS_ERROR,
+          lastChecked: new Date(),
+        });
+      }
+    };
+
     void checkSystemStatus();
-  }, [checkSystemStatus]);
+
+    return () => {
+      isCurrent = false;
+      controller.abort();
+    };
+  }, [refreshKey]);
+
+  const refreshStatus = useCallback(() => {
+    setResult(null);
+    setRefreshKey((current) => current + 1);
+  }, []);
+
+  const systemStatus = result?.status ?? null;
+  const error = result?.error ?? null;
+  const lastChecked = result?.lastChecked ?? null;
 
   const isHealthy = systemStatus?.status?.toLowerCase() === "healthy";
 
@@ -75,7 +109,7 @@ export function SystemConfigurationSection() {
 
           <button
             type="button"
-            onClick={() => void checkSystemStatus()}
+            onClick={refreshStatus}
             disabled={loading}
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-primary/20 bg-primary/10 px-4 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-50"
           >

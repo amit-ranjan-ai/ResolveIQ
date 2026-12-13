@@ -214,8 +214,14 @@ export function Tickets() {
   const teamMemberIds = assignmentOptions?.teamMemberIds ?? {};
   const assignmentOptionsError = assignmentOptions?.error ?? "";
 
-  const [isLoadingAssignmentOptions, setIsLoadingAssignmentOptions] =
+  const [isLoadingAssignmentOptionsState, setIsLoadingAssignmentOptions] =
     useState(false);
+
+  const isLoadingAssignmentOptions = Boolean(
+    selectedOrganisationId &&
+    canManageAssignment &&
+    isLoadingAssignmentOptionsState,
+  );
 
   const [assignmentTeamId, setAssignmentTeamId] = useState("");
   const [assignmentAgentMembershipId, setAssignmentAgentMembershipId] =
@@ -547,7 +553,6 @@ export function Tickets() {
 
   useEffect(() => {
     if (!selectedOrganisationId || !canManageAssignment) {
-      setIsLoadingAssignmentOptions(false);
       return;
     }
 
